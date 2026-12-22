@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" role="img" aria-label="FINANS dark icon">
+  <rect width="64" height="64" rx="14" fill="#1F2937"/>
+  <g transform="translate(2, 0)">
+    <path d="M 16 14 H 25 V 49.5 A 4.5 4.5 0 0 1 20.5 54 H 16 Z" fill="#FFFFFF"/>
+    <path d="M 20.5 10 H 54 V 14.5 A 4.5 4.5 0 0 1 49.5 19 H 16 V 14.5 A 4.5 4.5 0 0 1 20.5 10 Z" fill="#38BDF8"/>
+    <path d="M 15.5 23 H 47 V 27.5 A 4.5 4.5 0 0 1 42.5 32 H 11 V 27.5 A 4.5 4.5 0 0 1 15.5 23 Z" fill="#34D399"/>
+    <path d="M 15.5 36 H 39 V 40.5 A 4.5 4.5 0 0 1 34.5 45 H 11 V 40.5 A 4.5 4.5 0 0 1 15.5 36 Z" fill="#FDE047"/>
+  </g>
+</svg>

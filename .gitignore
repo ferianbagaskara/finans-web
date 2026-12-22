@@ -1,0 +1,53 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build & PWA artifacts
+dist/
+dist-ssr/
+dev-dist/
+build/
+*.tsbuildinfo
+
+# Personal Finance Data (CRITICAL for public repo)
+finance-data.json
+*finance-data*.json
+*.backup.json
+*.private.json
+exports/
+*.csv
+!src/engine/__fixtures__/*.json
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Logs & Test Output
+logs/
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+coverage/
+test-results/
+playwright-report/
+
+# OS & Editor Junk
+.DS_Store
+Thumbs.db
+desktop.ini
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# Local Agent / Tool Caches (keep committed .agents/ tracked)
+.gemini/
+.antigravity/
+*.local.md
