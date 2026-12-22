@@ -53,6 +53,31 @@
     font-family: var(--font-sans);
     background-color: var(--bg-canvas);
     color: var(--ink-primary);
+    overflow-x: clip;
+  }
+
+  table,
+  th,
+  td,
+  time,
+  [data-numeric="true"] {
+    font-variant-numeric: tabular-nums lining-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid #1F2937;
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 

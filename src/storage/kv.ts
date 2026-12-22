@@ -1,0 +1,81 @@
+import { createStore, del as idbDel, get as idbGet, set as idbSet, type UseStore } from 'idb-keyval';
+
+export interface KeyValueStore {
+  get<T = unknown>(key: string): Promise<T | undefined>;
+  set(key: string, value: unknown): Promise<void>;
+  del(key: string): Promise<void>;
+}
+
+/**
+ * In-memory KeyValueStore implementation used in Vitest (Node environment)
+ * and environments where IndexedDB is unavailable.
+ */
+export function createMemoryKvStore(): KeyValueStore {
+  const map = new Map<string, unknown>();
+  return {
+    async get<T = unknown>(key: string): Promise<T | undefined> {
+      return map.get(key) as T | undefined;
+    },
+    async set(key: string, value: unknown): Promise<void> {
+      map.set(key, value);
+    },
+    async del(key: string): Promise<void> {
+      map.delete(key);
+    },
+  };
+}
+
+let defaultKvStoreInstance: KeyValueStore | null = null;
+let fallbackMemoryStore: KeyValueStore | null = null;
+let idbStoreHandle: UseStore | null = null;
+
+function resolveIdbStore(): UseStore | null {
+  if (typeof indexedDB === 'undefined') {
+    return null;
+  }
+  if (!idbStoreHandle) {
+    idbStoreHandle = createStore('finans-local-db', 'finans-kv');
+  }
+  return idbStoreHandle;
+}
+
+function getFallbackMemoryStore(): KeyValueStore {
+  if (!fallbackMemoryStore) {
+    fallbackMemoryStore = createMemoryKvStore();
+  }
+  return fallbackMemoryStore;
+}
+
+/**
+ * Returns the lazily initialized default KeyValueStore backed by IndexedDB
+ * (`idb-keyval`), falling back to a singleton in-memory store when IndexedDB
+ * is unavailable (e.g., Node/Vitest or restricted private browsing contexts).
+ */
+export function getDefaultKvStore(): KeyValueStore {
+  if (!defaultKvStoreInstance) {
+    defaultKvStoreInstance = {
+      async get<T = unknown>(key: string): Promise<T | undefined> {
+        const store = resolveIdbStore();
+        if (!store) {
+          return getFallbackMemoryStore().get<T>(key);
+        }
+        return idbGet<T>(key, store);
+      },
+      async set(key: string, value: unknown): Promise<void> {
+        const store = resolveIdbStore();
+        if (!store) {
+          return getFallbackMemoryStore().set(key, value);
+        }
+        return idbSet(key, value, store);
+      },
+      async del(key: string): Promise<void> {
+        const store = resolveIdbStore();
+        if (!store) {
+          return getFallbackMemoryStore().del(key);
+        }
+        return idbDel(key, store);
+      },
+    };
+  }
+  return defaultKvStoreInstance;
+}

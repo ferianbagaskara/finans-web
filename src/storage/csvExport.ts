@@ -1,0 +1,223 @@
+import { todayISODate } from '../engine/dates';
+import { evaluateSelfDebtItem } from '../engine/selfDebt';
+import type { FinansData, ISODate } from '../engine/types';
+import { serializeFinansData } from './fileSystem';
+
+export type CsvCellValue = string | number | boolean | null | undefined;
+export type BlobDownloadTrigger = (blob: Blob, filename: string) => void;
+
+const SNAPSHOT_CSV_HEADERS = [
+  'snapshot_id',
+  'date',
+  'account_id',
+  'account_name',
+  'tier',
+  'category',
+  'maturity_date',
+  'balance_idr',
+  'note',
+] as const;
+
+const SELF_DEBT_CSV_HEADERS = [
+  'item_id',
+  'name',
+  'category',
+  'status',
+  'bought_date',
+  'refresh_date',
+  'purchase_price_idr',
+  'remaining_idr',
+  'monthly_burn_idr',
+  'daily_burn_idr',
+  'paid_off_percent',
+  'remaining_months',
+  'bonus_days',
+  'closed_early_date',
+  'resale_price_idr',
+  'realized_daily_cost_idr',
+  'note',
+] as const;
+
+/**
+ * Escapes a single cell value according to RFC 4180 rules.
+ */
+export function escapeCsvCell(value: CsvCellValue): string {
+  if (value === null || value === undefined) {
+    return '';
+  }
+  const str = String(value);
+  if (
+    str.includes(',') ||
+    str.includes('"') ||
+    str.includes('\n') ||
+    str.includes('\r')
+  ) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+/**
+ * Encodes headers and rows into an RFC 4180 CSV string using CRLF delimiters.
+ */
+export function encodeCsv(
+  headers: readonly string[],
+  rows: ReadonlyArray<ReadonlyArray<CsvCellValue>>,
+): string {
+  const headerLine = headers.map(escapeCsvCell).join(',');
+  const dataLines = rows.map((row) => row.map(escapeCsvCell).join(','));
+  return `${[headerLine, ...dataLines].join('\r\n')}\r\n`;
+}
+
+/**
+ * Builds a deterministic Snapshots CSV sorted by date asc, account name asc, snapshot id asc.
+ */
+export function buildSnapshotsCsv(data: FinansData): string {
+  const accountById = new Map(data.accounts.map((acc) => [acc.id, acc]));
+
+  const sortedSnapshots = data.snapshots.slice().sort((a, b) => {
+    if (a.date !== b.date) return a.date.localeCompare(b.date);
+    const nameA = accountById.get(a.accountId)?.name ?? '';
+    const nameB = accountById.get(b.accountId)?.name ?? '';
+    const nameDiff = nameA.localeCompare(nameB);
+    if (nameDiff !== 0) return nameDiff;
+    return a.id.localeCompare(b.id);
+  });
+
+  const rows: CsvCellValue[][] = sortedSnapshots.map((snap) => {
+    const account = accountById.get(snap.accountId);
+    return [
+      snap.id,
+      snap.date,
+      snap.accountId,
+      account?.name ?? '',
+      account?.tier ?? '',
+      account?.category ?? '',
+      account?.maturityDate ?? '',
+      snap.balance,
+      snap.note ?? '',
+    ];
+  });
+
+  return encodeCsv(SNAPSHOT_CSV_HEADERS, rows);
+}
+
+/**
+ * Builds a deterministic Self-Debt CSV evaluated as of `asOfDate`,
+ * sorted by boughtDate asc, name asc, id asc.
+ */
+export function buildSelfDebtCsv(
+  data: FinansData,
+  asOfDate: ISODate = todayISODate(),
+): string {
+  const sortedItems = data.selfDebtItems.slice().sort((a, b) => {
+    if (a.boughtDate !== b.boughtDate) {
+      return a.boughtDate.localeCompare(b.boughtDate);
+    }
+    const nameDiff = a.name.localeCompare(b.name);
+    if (nameDiff !== 0) return nameDiff;
+    return a.id.localeCompare(b.id);
+  });
+
+  const rows: CsvCellValue[][] = sortedItems.map((item) => {
+    const view = evaluateSelfDebtItem(item, asOfDate);
+    return [
+      item.id,
+      item.name,
+      item.category ?? '',
+      view.status,
+      item.boughtDate,
+      item.refreshDate,
+      item.purchasePrice,
+      view.remainingAmount,
+      view.monthlyBurn,
+      view.dailyBurn,
+      view.paidOffPercent.toFixed(2),
+      view.remainingMonthsLabel,
+      view.bonusDays,
+      item.closedEarlyDate ?? '',
+      item.resalePrice ?? '',
+      view.realizedDailyCostRounded ?? '',
+      item.note ?? '',
+    ];
+  });
+
+  return encodeCsv(SELF_DEBT_CSV_HEADERS, rows);
+}
+
+export function buildFinansJsonBackup(data: FinansData): string {
+  return serializeFinansData(data);
+}
+
+/**
+ * Triggers a pure client-side file download via an ephemeral Blob URL.
+ */
+export function triggerBlobDownload(blob: Blob, filename: string): void {
+  if (typeof document === 'undefined' || typeof URL.createObjectURL !== 'function') {
+    throw new Error('Browser download APIs are unavailable in this environment.');
+  }
+
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.rel = 'noopener';
+  anchor.style.display = 'none';
+  document.body.appendChild(anchor);
+  anchor.click();
+  document.body.removeChild(anchor);
+  setTimeout(() => {
+    URL.revokeObjectURL(url);
+  }, 0);
+}
+
+export function downloadFinansJsonBackup(
+  data: FinansData,
+  options?: {
+    filename?: string;
+    asOfDate?: ISODate;
+    downloadTrigger?: BlobDownloadTrigger;
+  },
+): { blob: Blob; filename: string; content: string } {
+  const dateStamp = options?.asOfDate ?? todayISODate();
+  const filename = options?.filename ?? `finance-data-${dateStamp}.json`;
+  const content = buildFinansJsonBackup(data);
+  const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
+  const trigger = options?.downloadTrigger ?? triggerBlobDownload;
+  trigger(blob, filename);
+  return { blob, filename, content };
+}
+
+export function downloadSnapshotsCsv(
+  data: FinansData,
+  options?: {
+    filename?: string;
+    asOfDate?: ISODate;
+    downloadTrigger?: BlobDownloadTrigger;
+  },
+): { blob: Blob; filename: string; content: string } {
+  const dateStamp = options?.asOfDate ?? todayISODate();
+  const filename = options?.filename ?? `finans-snapshots-${dateStamp}.csv`;
+  const content = buildSnapshotsCsv(data);
+  const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
+  const trigger = options?.downloadTrigger ?? triggerBlobDownload;
+  trigger(blob, filename);
+  return { blob, filename, content };
+}
+
+export function downloadSelfDebtCsv(
+  data: FinansData,
+  options?: {
+    filename?: string;
+    asOfDate?: ISODate;
+    downloadTrigger?: BlobDownloadTrigger;
+  },
+): { blob: Blob; filename: string; content: string } {
+  const dateStamp = options?.asOfDate ?? todayISODate();
+  const filename = options?.filename ?? `finans-self-debt-${dateStamp}.csv`;
+  const content = buildSelfDebtCsv(data, dateStamp);
+  const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
+  const trigger = options?.downloadTrigger ?? triggerBlobDownload;
+  trigger(blob, filename);
+  return { blob, filename, content };
+}

@@ -1,0 +1,1064 @@
+import { create, type StoreApi, type UseBoundStore } from 'zustand';
+import { todayISODate } from '../engine/dates';
+import { createSampleFinansData, parseFinansData } from '../engine/schema';
+import { closeSelfDebtEarly, reopenSelfDebtItem } from '../engine/selfDebt';
+import type {
+  Account,
+  FinansData,
+  InsightsRange,
+  ISODate,
+  LiquidityTier,
+  SelfDebtItem,
+  Snapshot,
+} from '../engine/types';
+import { upsertSnapshotsBulk } from '../engine/wealth';
+import {
+  DEFAULT_TIMESTAMP_JITTER_MS,
+  inspectDiskForExternalUpdate,
+  nextMeta,
+  SyncConflictError,
+  type ConflictReason,
+  type FocusRefreshCheckResult,
+  type MetaSnapshot,
+} from '../storage/conflictGuard';
+import {
+  downloadFinansJsonBackup,
+  downloadSelfDebtCsv,
+  downloadSnapshotsCsv,
+  type BlobDownloadTrigger,
+} from '../storage/csvExport';
+import {
+  clearFallbackWorkingCopy,
+  exportFinansJsonFallback,
+  importFinansJsonFile,
+  importFinansJsonText,
+  loadFallbackWorkingCopy,
+  markFallbackDirty,
+  markFallbackExported,
+} from '../storage/fallback';
+import {
+  clearPersistedFileHandle,
+  DEFAULT_FINANS_FILENAME,
+  inspectPersistedHandleState,
+  isFileSystemAccessSupported,
+  pickExistingFinansFile,
+  pickSaveFinansFile,
+  readFinansDataFromHandle,
+  readFinansDataIfPermitted,
+  requestFileHandlePermission,
+  writeFinansDataWithConflictGuard,
+  type FileHandleLike,
+  type FilePickerHost,
+} from '../storage/fileSystem';
+import { getDefaultKvStore, type KeyValueStore } from '../storage/kv';
+
+export type FinansTab = 'overview' | 'wealth' | 'self_debt' | 'insights';
+export type StorageMode = 'file_system' | 'fallback';
+export type FileConnectionStatus = 'disconnected' | 'needs_permission' | 'connected';
+export type ToastKind = 'success' | 'info' | 'warning' | 'error';
+
+export interface ToastItem {
+  id: string;
+  message: string;
+  kind: ToastKind;
+  durationMs: number;
+  createdAt: number;
+}
+
+export interface ConflictState {
+  reason: Exclude<ConflictReason, 'none'>;
+  expectedMeta: MetaSnapshot;
+  diskMeta: MetaSnapshot;
+  diskData?: FinansData;
+  detectedAt: string;
+}
+
+export interface NewerDiskBannerState {
+  isNewerOnDisk: boolean;
+  reason: Exclude<ConflictReason, 'none'>;
+  diskMeta: MetaSnapshot;
+  detectedAt: string;
+}
+
+export interface CreateAccountInput {
+  id?: string;
+  name: string;
+  tier: LiquidityTier;
+  category?: string;
+  maturityDate?: ISODate;
+  initialBalance?: number;
+  initialSnapshotDate?: ISODate;
+}
+
+export interface UpdateAccountInput {
+  name?: string;
+  tier?: LiquidityTier;
+  category?: string | null;
+  maturityDate?: ISODate | null;
+}
+
+export interface BulkBalanceUpdateEntry {
+  accountId: string;
+  balance: number;
+  note?: string;
+}
+
+export interface UpdateSnapshotInput {
+  date?: ISODate;
+  balance?: number;
+  note?: string | null;
+}
+
+export interface CreateSelfDebtInput {
+  id?: string;
+  name: string;
+  category?: string;
+  purchasePrice: number;
+  boughtDate: ISODate;
+  refreshDate: ISODate;
+  note?: string;
+}
+
+export interface UpdateSelfDebtInput {
+  name?: string;
+  category?: string | null;
+  purchasePrice?: number;
+  boughtDate?: ISODate;
+  refreshDate?: ISODate;
+  note?: string | null;
+}
+
+export interface FinansStoreDeps {
+  kv?: KeyValueStore;
+  host?: FilePickerHost;
+  today?: () => ISODate;
+  nowIso?: () => string;
+  nowMs?: () => number;
+  jitterToleranceMs?: number;
+  downloadTrigger?: BlobDownloadTrigger;
+}
+
+export interface FinansStoreState {
+  // Persisted domain data
+  data: FinansData;
+  isSampleData: boolean;
+
+  // Storage adapter state
+  storageMode: StorageMode;
+  fileConnectionStatus: FileConnectionStatus;
+  fileHandle: FileHandleLike | null;
+  fileName: string;
+  lastSyncedMeta: MetaSnapshot | null;
+  isDirty: boolean;
+  isSaving: boolean;
+  isHydrated: boolean;
+
+  // Conflict & focus flags
+  conflict: ConflictState | null;
+  newerDiskFile: NewerDiskBannerState | null;
+
+  // UI session state (never bumps meta.revision or marks isDirty)
+  activeTab: FinansTab;
+  insightsRange: InsightsRange;
+  privacyBlur: boolean;
+  toasts: ToastItem[];
+
+  // UI actions
+  setActiveTab: (tab: FinansTab) => void;
+  setInsightsRange: (range: InsightsRange) => void;
+  togglePrivacyBlur: () => void;
+  setPrivacyBlur: (blur: boolean) => void;
+  pushToast: (message: string, kind?: ToastKind, durationMs?: number) => ToastItem;
+  dismissToast: (toastId: string) => void;
+  clearToasts: () => void;
+
+  // Storage & conflict actions
+  hydrateStorage: () => Promise<void>;
+  openLocalFile: () => Promise<boolean>;
+  saveAsNewLocalFile: (suggestedName?: string) => Promise<boolean>;
+  regrantFilePermission: () => Promise<boolean>;
+  disconnectLocalFile: () => Promise<void>;
+  importFallbackJson: (input: string | Pick<File, 'text' | 'name'>) => Promise<void>;
+  exportFallbackJson: (filename?: string) => Promise<{ blob: Blob; filename: string }>;
+  checkDiskOnWindowFocus: () => Promise<FocusRefreshCheckResult>;
+  dismissNewerDiskBanner: () => void;
+  reloadFromDisk: () => Promise<void>;
+  overwriteDiskWithLocal: () => Promise<void>;
+  downloadConflictLocalBackup: (filename?: string) => {
+    blob: Blob;
+    filename: string;
+    content: string;
+  };
+  exportJsonBackup: (filename?: string) => { blob: Blob; filename: string; content: string };
+  exportSnapshotsCsv: (filename?: string) => { blob: Blob; filename: string; content: string };
+  exportSelfDebtCsv: (filename?: string) => { blob: Blob; filename: string; content: string };
+
+  // Pure domain CRUD actions
+  createAccount: (input: CreateAccountInput) => Promise<Account>;
+  updateAccount: (accountId: string, patch: UpdateAccountInput) => Promise<Account>;
+  deleteAccount: (accountId: string) => Promise<void>;
+  bulkUpdateBalances: (
+    entries: readonly BulkBalanceUpdateEntry[],
+    date?: ISODate,
+  ) => Promise<Snapshot[]>;
+  updateSnapshot: (snapshotId: string, patch: UpdateSnapshotInput) => Promise<Snapshot>;
+  deleteSnapshot: (snapshotId: string) => Promise<void>;
+  createSelfDebtItem: (input: CreateSelfDebtInput) => Promise<SelfDebtItem>;
+  updateSelfDebtItem: (
+    itemId: string,
+    patch: UpdateSelfDebtInput,
+  ) => Promise<SelfDebtItem>;
+  closeSelfDebtItemEarly: (
+    itemId: string,
+    closedEarlyDate?: ISODate,
+    resalePrice?: number,
+  ) => Promise<SelfDebtItem>;
+  reopenSelfDebt: (itemId: string) => Promise<SelfDebtItem>;
+  deleteSelfDebtItem: (itemId: string) => Promise<void>;
+}
+
+function generateId(prefix: string, nowMs: number): string {
+  const random = Math.random().toString(36).slice(2, 8);
+  return `${prefix}-${nowMs.toString(36)}-${random}`;
+}
+
+function toMetaSnapshot(data: FinansData): MetaSnapshot {
+  return {
+    revision: data.meta.revision,
+    updatedAt: data.meta.updatedAt,
+  };
+}
+
+function applyOptionalStringPatch(
+  target: Record<string, unknown>,
+  key: string,
+  value: string | null | undefined,
+): void {
+  if (value === undefined) return;
+  if (value === null || value === '') {
+    delete target[key];
+  } else {
+    target[key] = value;
+  }
+}
+
+export function createFinansStore(
+  deps: FinansStoreDeps = {},
+): UseBoundStore<StoreApi<FinansStoreState>> {
+  const resolveKv = () => deps.kv ?? getDefaultKvStore();
+  const resolveToday = () => (deps.today ?? todayISODate)();
+  const resolveNowIso = () => (deps.nowIso ?? (() => new Date().toISOString()))();
+  const resolveNowMs = () => (deps.nowMs ?? (() => Date.now()))();
+  const jitterToleranceMs = deps.jitterToleranceMs ?? DEFAULT_TIMESTAMP_JITTER_MS;
+  const resolveStorageMode = (): StorageMode =>
+    isFileSystemAccessSupported(deps.host) ? 'file_system' : 'fallback';
+
+  let toastSeq = 0;
+  let persistChain: Promise<void> = Promise.resolve();
+
+  function enqueuePersist<T>(task: () => Promise<T>): Promise<T> {
+    const run = persistChain.then(task, task);
+    persistChain = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
+  const initialData = createSampleFinansData(resolveToday());
+
+  return create<FinansStoreState>((set, get) => {
+    async function commitMutation<T>(
+      buildNext: (current: FinansData) => { nextData: FinansData; result: T },
+    ): Promise<T> {
+      return enqueuePersist(async () => {
+        const state = get();
+        const { nextData: rawNext, result } = buildNext(state.data);
+
+        const stampedData = parseFinansData({
+          ...rawNext,
+          meta: nextMeta(rawNext.meta, resolveNowIso()),
+        });
+
+        const shouldWriteToFile =
+          state.storageMode === 'file_system' &&
+          state.fileConnectionStatus === 'connected' &&
+          state.fileHandle !== null;
+
+        if (shouldWriteToFile && state.fileHandle) {
+          set({ isSaving: true });
+          try {
+            const writeResult = await writeFinansDataWithConflictGuard({
+              handle: state.fileHandle,
+              data: stampedData,
+              expectedMeta: state.lastSyncedMeta,
+              jitterToleranceMs,
+            });
+            set({
+              data: writeResult.data,
+              isSampleData: false,
+              lastSyncedMeta: toMetaSnapshot(writeResult.data),
+              isDirty: false,
+              isSaving: false,
+              conflict: null,
+              newerDiskFile: null,
+            });
+            await clearFallbackWorkingCopy(resolveKv()).catch(() => {});
+            return result;
+          } catch (err) {
+            set({ isSaving: false });
+            if (err instanceof SyncConflictError) {
+              set({
+                data: stampedData,
+                isSampleData: false,
+                isDirty: true,
+                conflict: {
+                  reason: err.reason,
+                  expectedMeta: err.expectedMeta,
+                  diskMeta: err.diskMeta,
+                  diskData: err.diskData,
+                  detectedAt: resolveNowIso(),
+                },
+                newerDiskFile: null,
+              });
+              await markFallbackDirty(stampedData, {
+                fileName: state.fileName,
+                lastExportedMeta: state.lastSyncedMeta,
+                nowIso: resolveNowIso(),
+                kv: resolveKv(),
+              }).catch(() => {});
+              get().pushToast(
+                'Conflict detected: file changed externally. Save paused.',
+                'warning',
+              );
+              throw err;
+            }
+            throw err;
+          }
+        }
+
+        // Fallback mode or disconnected local mode: keep working copy in IndexedDB
+        set({
+          data: stampedData,
+          isSampleData: false,
+          isDirty: true,
+          isSaving: false,
+        });
+        await markFallbackDirty(stampedData, {
+          fileName: state.fileName,
+          lastExportedMeta: state.lastSyncedMeta,
+          nowIso: resolveNowIso(),
+          kv: resolveKv(),
+        });
+        return result;
+      });
+    }
+
+    return {
+      data: initialData,
+      isSampleData: true,
+
+      storageMode: resolveStorageMode(),
+      fileConnectionStatus: 'disconnected',
+      fileHandle: null,
+      fileName: DEFAULT_FINANS_FILENAME,
+      lastSyncedMeta: null,
+      isDirty: false,
+      isSaving: false,
+      isHydrated: false,
+
+      conflict: null,
+      newerDiskFile: null,
+
+      activeTab: 'overview',
+      insightsRange: '6M',
+      privacyBlur: false,
+      toasts: [],
+
+      // --- UI Actions ---
+      setActiveTab: (activeTab) => set({ activeTab }),
+      setInsightsRange: (insightsRange) => set({ insightsRange }),
+      togglePrivacyBlur: () => set((s) => ({ privacyBlur: !s.privacyBlur })),
+      setPrivacyBlur: (privacyBlur) => set({ privacyBlur }),
+
+      pushToast: (message, kind = 'info', durationMs = 2_500) => {
+        toastSeq += 1;
+        const item: ToastItem = {
+          id: `toast-${resolveNowMs()}-${toastSeq}`,
+          message,
+          kind,
+          durationMs,
+          createdAt: resolveNowMs(),
+        };
+        set((s) => ({ toasts: [...s.toasts, item] }));
+        return item;
+      },
+
+      dismissToast: (toastId) =>
+        set((s) => ({ toasts: s.toasts.filter((t) => t.id !== toastId) })),
+
+      clearToasts: () => set({ toasts: [] }),
+
+      // --- Storage & Conflict Actions ---
+      hydrateStorage: async () => {
+        const kv = resolveKv();
+        const mode = resolveStorageMode();
+
+        if (mode === 'file_system') {
+          const inspection = await inspectPersistedHandleState(kv);
+          if (inspection.status === 'ready') {
+            try {
+              const readResult = await readFinansDataFromHandle(inspection.handle);
+              set({
+                storageMode: 'file_system',
+                fileConnectionStatus: 'connected',
+                fileHandle: inspection.handle,
+                fileName: readResult.fileName,
+                data: readResult.data,
+                isSampleData: false,
+                lastSyncedMeta: toMetaSnapshot(readResult.data),
+                isDirty: false,
+                conflict: null,
+                newerDiskFile: null,
+                isHydrated: true,
+              });
+              return;
+            } catch {
+              // Fall through to checking fallback copy below if file cannot be read
+            }
+          } else if (inspection.status === 'needs_permission') {
+            const fallback = await loadFallbackWorkingCopy(kv).catch(() => null);
+            set({
+              storageMode: 'file_system',
+              fileConnectionStatus: 'needs_permission',
+              fileHandle: inspection.handle,
+              fileName: inspection.handle.name || DEFAULT_FINANS_FILENAME,
+              ...(fallback
+                ? {
+                    data: fallback.data,
+                    isSampleData: false,
+                    isDirty: fallback.isDirty,
+                    lastSyncedMeta: fallback.lastExportedMeta,
+                  }
+                : {}),
+              isHydrated: true,
+            });
+            return;
+          }
+        }
+
+        const fallback = await loadFallbackWorkingCopy(kv).catch(() => null);
+        if (fallback) {
+          set({
+            storageMode: mode,
+            fileConnectionStatus: 'disconnected',
+            fileHandle: null,
+            fileName: fallback.fileName,
+            data: fallback.data,
+            isSampleData: false,
+            lastSyncedMeta: fallback.lastExportedMeta,
+            isDirty: fallback.isDirty,
+            conflict: null,
+            newerDiskFile: null,
+            isHydrated: true,
+          });
+          return;
+        }
+
+        set({
+          storageMode: mode,
+          fileConnectionStatus: 'disconnected',
+          fileHandle: null,
+          fileName: DEFAULT_FINANS_FILENAME,
+          data: createSampleFinansData(resolveToday()),
+          isSampleData: true,
+          lastSyncedMeta: null,
+          isDirty: false,
+          conflict: null,
+          newerDiskFile: null,
+          isHydrated: true,
+        });
+      },
+
+      openLocalFile: async () => {
+        const picked = await pickExistingFinansFile({
+          host: deps.host,
+          kv: resolveKv(),
+        });
+        if (!picked) {
+          return false;
+        }
+
+        await clearFallbackWorkingCopy(resolveKv()).catch(() => {});
+        set({
+          storageMode: 'file_system',
+          fileConnectionStatus: 'connected',
+          fileHandle: picked.handle,
+          fileName: picked.fileName,
+          data: picked.data,
+          isSampleData: false,
+          lastSyncedMeta: toMetaSnapshot(picked.data),
+          isDirty: false,
+          conflict: null,
+          newerDiskFile: null,
+        });
+        get().pushToast(`Connected ${picked.fileName}`, 'success');
+        return true;
+      },
+
+      saveAsNewLocalFile: async (suggestedName = DEFAULT_FINANS_FILENAME) => {
+        const currentData = parseFinansData(get().data);
+        const picked = await pickSaveFinansFile(currentData, {
+          host: deps.host,
+          kv: resolveKv(),
+          suggestedName,
+        });
+        if (!picked) {
+          return false;
+        }
+
+        await clearFallbackWorkingCopy(resolveKv()).catch(() => {});
+        set({
+          storageMode: 'file_system',
+          fileConnectionStatus: 'connected',
+          fileHandle: picked.handle,
+          fileName: picked.fileName,
+          data: picked.data,
+          isSampleData: false,
+          lastSyncedMeta: toMetaSnapshot(picked.data),
+          isDirty: false,
+          conflict: null,
+          newerDiskFile: null,
+        });
+        get().pushToast(`Saved to ${picked.fileName}`, 'success');
+        return true;
+      },
+
+      regrantFilePermission: async () => {
+        const handle = get().fileHandle;
+        if (!handle) {
+          return false;
+        }
+
+        const permission = await requestFileHandlePermission(handle, 'readwrite');
+        if (permission !== 'granted') {
+          get().pushToast('File access permission was not granted.', 'warning');
+          return false;
+        }
+
+        const readResult = await readFinansDataFromHandle(handle);
+        await clearFallbackWorkingCopy(resolveKv()).catch(() => {});
+        set({
+          storageMode: 'file_system',
+          fileConnectionStatus: 'connected',
+          fileName: readResult.fileName,
+          data: readResult.data,
+          isSampleData: false,
+          lastSyncedMeta: toMetaSnapshot(readResult.data),
+          isDirty: false,
+          conflict: null,
+          newerDiskFile: null,
+        });
+        get().pushToast(`Reconnected ${readResult.fileName}`, 'success');
+        return true;
+      },
+
+      disconnectLocalFile: async () => {
+        await clearPersistedFileHandle(resolveKv());
+        const current = get();
+        set({
+          fileConnectionStatus: 'disconnected',
+          fileHandle: null,
+          conflict: null,
+          newerDiskFile: null,
+          isDirty: current.isDirty,
+        });
+        get().pushToast('Disconnected local file.', 'info');
+      },
+
+      importFallbackJson: async (input) => {
+        const kv = resolveKv();
+        const workingCopy =
+          typeof input === 'string'
+            ? await importFinansJsonText(input, {
+                fileName: get().fileName || DEFAULT_FINANS_FILENAME,
+                nowIso: resolveNowIso(),
+                kv,
+              })
+            : await importFinansJsonFile(input, {
+                nowIso: resolveNowIso(),
+                kv,
+              });
+
+        set({
+          data: workingCopy.data,
+          isSampleData: false,
+          fileName: workingCopy.fileName,
+          lastSyncedMeta: workingCopy.lastExportedMeta,
+          isDirty: false,
+          conflict: null,
+          newerDiskFile: null,
+        });
+        get().pushToast(`Imported ${workingCopy.fileName}`, 'success');
+      },
+
+      exportFallbackJson: async (filename) => {
+        const state = get();
+        const targetName = filename ?? (state.fileName || DEFAULT_FINANS_FILENAME);
+        const exported = await exportFinansJsonFallback(state.data, {
+          fileName: targetName,
+          nowIso: resolveNowIso(),
+          kv: resolveKv(),
+          downloadTrigger: deps.downloadTrigger,
+        });
+        set({
+          fileName: exported.fileName,
+          lastSyncedMeta: exported.workingCopy.lastExportedMeta,
+          isDirty: false,
+          conflict: null,
+        });
+        get().pushToast(`Exported ${exported.fileName}`, 'success');
+        return { blob: exported.blob, filename: exported.fileName };
+      },
+
+      checkDiskOnWindowFocus: async () => {
+        const state = get();
+        if (
+          state.storageMode !== 'file_system' ||
+          state.fileConnectionStatus !== 'connected' ||
+          !state.fileHandle ||
+          !state.lastSyncedMeta ||
+          state.isSaving
+        ) {
+          return { status: 'unavailable' };
+        }
+
+        const handle = state.fileHandle;
+        const result = await inspectDiskForExternalUpdate({
+          readDiskData: async () => {
+            const readResult = await readFinansDataIfPermitted(handle);
+            return readResult ? readResult.data : null;
+          },
+          expectedMeta: state.lastSyncedMeta,
+          jitterToleranceMs,
+        });
+
+        if (result.status === 'external_change') {
+          set({
+            newerDiskFile: {
+              isNewerOnDisk: result.isNewerOnDisk,
+              reason: result.reason,
+              diskMeta: result.diskMeta,
+              detectedAt: resolveNowIso(),
+            },
+          });
+        } else if (result.status === 'unchanged' && state.newerDiskFile !== null) {
+          set({ newerDiskFile: null });
+        }
+
+        return result;
+      },
+
+      dismissNewerDiskBanner: () => set({ newerDiskFile: null }),
+
+      reloadFromDisk: async () => {
+        const handle = get().fileHandle;
+        if (!handle) {
+          throw new Error('No local file handle is currently connected.');
+        }
+        const readResult = await readFinansDataFromHandle(handle);
+        await clearFallbackWorkingCopy(resolveKv()).catch(() => {});
+        set({
+          data: readResult.data,
+          isSampleData: false,
+          fileName: readResult.fileName,
+          lastSyncedMeta: toMetaSnapshot(readResult.data),
+          isDirty: false,
+          conflict: null,
+          newerDiskFile: null,
+          fileConnectionStatus: 'connected',
+        });
+        get().pushToast(`Reloaded latest from ${readResult.fileName}`, 'success');
+      },
+
+      overwriteDiskWithLocal: async () => {
+        return enqueuePersist(async () => {
+          const state = get();
+          if (!state.fileHandle) {
+            throw new Error('No local file handle is currently connected.');
+          }
+          const diskBaseRevision = state.conflict?.diskMeta.revision ?? state.data.meta.revision;
+          const nextRevision = Math.max(state.data.meta.revision, diskBaseRevision) + 1;
+          const forcedData = parseFinansData({
+            ...state.data,
+            meta: {
+              ...state.data.meta,
+              revision: nextRevision,
+              updatedAt: resolveNowIso(),
+              currency: 'IDR',
+            },
+          });
+
+          set({ isSaving: true });
+          try {
+            const writeResult = await writeFinansDataWithConflictGuard({
+              handle: state.fileHandle,
+              data: forcedData,
+              expectedMeta: state.lastSyncedMeta,
+              forceOverwrite: true,
+              jitterToleranceMs,
+            });
+            await clearFallbackWorkingCopy(resolveKv()).catch(() => {});
+            set({
+              data: writeResult.data,
+              isSampleData: false,
+              lastSyncedMeta: toMetaSnapshot(writeResult.data),
+              isDirty: false,
+              isSaving: false,
+              conflict: null,
+              newerDiskFile: null,
+            });
+            get().pushToast(`Saved local copy to ${state.fileName}`, 'success');
+          } catch (err) {
+            set({ isSaving: false });
+            throw err;
+          }
+        });
+      },
+
+      downloadConflictLocalBackup: (filename) => {
+        const state = get();
+        const dateStamp = resolveToday();
+        const targetName = filename ?? `finance-data-local-backup-${dateStamp}.json`;
+        const result = downloadFinansJsonBackup(state.data, {
+          filename: targetName,
+          asOfDate: dateStamp,
+          downloadTrigger: deps.downloadTrigger,
+        });
+        get().pushToast(`Downloaded ${result.filename}`, 'info');
+        return result;
+      },
+
+      exportJsonBackup: (filename) => {
+        const dateStamp = resolveToday();
+        const result = downloadFinansJsonBackup(get().data, {
+          filename,
+          asOfDate: dateStamp,
+          downloadTrigger: deps.downloadTrigger,
+        });
+        get().pushToast(`Exported ${result.filename}`, 'success');
+        return result;
+      },
+
+      exportSnapshotsCsv: (filename) => {
+        const dateStamp = resolveToday();
+        const result = downloadSnapshotsCsv(get().data, {
+          filename,
+          asOfDate: dateStamp,
+          downloadTrigger: deps.downloadTrigger,
+        });
+        get().pushToast(`Exported ${result.filename}`, 'success');
+        return result;
+      },
+
+      exportSelfDebtCsv: (filename) => {
+        const dateStamp = resolveToday();
+        const result = downloadSelfDebtCsv(get().data, {
+          filename,
+          asOfDate: dateStamp,
+          downloadTrigger: deps.downloadTrigger,
+        });
+        get().pushToast(`Exported ${result.filename}`, 'success');
+        return result;
+      },
+
+      // --- Pure Domain CRUD Actions ---
+      createAccount: async (input) => {
+        const today = resolveToday();
+        const account = await commitMutation((current) => {
+          const newAccount: Account = {
+            id: input.id ?? generateId('acc', resolveNowMs()),
+            name: input.name.trim(),
+            tier: input.tier,
+            createdAt: today,
+            ...(input.category ? { category: input.category } : {}),
+            ...(input.maturityDate ? { maturityDate: input.maturityDate } : {}),
+          };
+
+          const snapshots =
+            input.initialBalance !== undefined
+              ? upsertSnapshotsBulk(current.snapshots, [
+                  {
+                    accountId: newAccount.id,
+                    date: input.initialSnapshotDate ?? today,
+                    balance: input.initialBalance,
+                  },
+                ])
+              : current.snapshots;
+
+          return {
+            nextData: {
+              ...current,
+              accounts: [...current.accounts, newAccount],
+              snapshots,
+            },
+            result: newAccount,
+          };
+        });
+        return account;
+      },
+
+      updateAccount: async (accountId, patch) => {
+        return commitMutation((current) => {
+          const idx = current.accounts.findIndex((a) => a.id === accountId);
+          if (idx < 0) {
+            throw new Error(`Account "${accountId}" not found.`);
+          }
+
+          const existing = current.accounts[idx]!;
+          const updated: Account = {
+            ...existing,
+            ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
+            ...(patch.tier !== undefined ? { tier: patch.tier } : {}),
+          };
+
+          applyOptionalStringPatch(updated, 'category', patch.category);
+          applyOptionalStringPatch(updated, 'maturityDate', patch.maturityDate);
+
+          const accounts = current.accounts.slice();
+          accounts[idx] = updated;
+
+          return {
+            nextData: { ...current, accounts },
+            result: updated,
+          };
+        });
+      },
+
+      deleteAccount: async (accountId) => {
+        await commitMutation((current) => {
+          const exists = current.accounts.some((a) => a.id === accountId);
+          if (!exists) {
+            throw new Error(`Account "${accountId}" not found.`);
+          }
+          return {
+            nextData: {
+              ...current,
+              accounts: current.accounts.filter((a) => a.id !== accountId),
+              snapshots: current.snapshots.filter((s) => s.accountId !== accountId),
+            },
+            result: undefined,
+          };
+        });
+      },
+
+      bulkUpdateBalances: async (entries, date) => {
+        if (entries.length === 0) {
+          return [];
+        }
+        const targetDate = date ?? resolveToday();
+        return commitMutation((current) => {
+          const nextSnapshots = upsertSnapshotsBulk(
+            current.snapshots,
+            entries.map((entry) => ({
+              accountId: entry.accountId,
+              date: targetDate,
+              balance: entry.balance,
+              ...(entry.note !== undefined ? { note: entry.note } : {}),
+            })),
+          );
+
+          const updatedIds = new Set(entries.map((e) => e.accountId));
+          const touched = nextSnapshots.filter(
+            (s) => s.date === targetDate && updatedIds.has(s.accountId),
+          );
+
+          return {
+            nextData: {
+              ...current,
+              snapshots: nextSnapshots,
+            },
+            result: touched,
+          };
+        });
+      },
+
+      updateSnapshot: async (snapshotId, patch) => {
+        return commitMutation((current) => {
+          const idx = current.snapshots.findIndex((s) => s.id === snapshotId);
+          if (idx < 0) {
+            throw new Error(`Snapshot "${snapshotId}" not found.`);
+          }
+
+          const existing = current.snapshots[idx]!;
+          const updated: Snapshot = {
+            ...existing,
+            ...(patch.date !== undefined ? { date: patch.date } : {}),
+            ...(patch.balance !== undefined ? { balance: patch.balance } : {}),
+          };
+          applyOptionalStringPatch(updated, 'note', patch.note);
+
+          // Deduplicate if changing date collides with an existing (accountId, date) snapshot
+          const nextSnapshots = current.snapshots.filter(
+            (s, i) =>
+              i === idx ||
+              !(s.accountId === updated.accountId && s.date === updated.date),
+          );
+          const updatedIdx = nextSnapshots.findIndex((s) => s.id === snapshotId);
+          if (updatedIdx >= 0) {
+            nextSnapshots[updatedIdx] = updated;
+          }
+
+          return {
+            nextData: {
+              ...current,
+              snapshots: nextSnapshots,
+            },
+            result: updated,
+          };
+        });
+      },
+
+      deleteSnapshot: async (snapshotId) => {
+        await commitMutation((current) => {
+          const exists = current.snapshots.some((s) => s.id === snapshotId);
+          if (!exists) {
+            throw new Error(`Snapshot "${snapshotId}" not found.`);
+          }
+          return {
+            nextData: {
+              ...current,
+              snapshots: current.snapshots.filter((s) => s.id !== snapshotId),
+            },
+            result: undefined,
+          };
+        });
+      },
+
+      createSelfDebtItem: async (input) => {
+        return commitMutation((current) => {
+          const newItem: SelfDebtItem = {
+            id: input.id ?? generateId('sd', resolveNowMs()),
+            name: input.name.trim(),
+            purchasePrice: input.purchasePrice,
+            boughtDate: input.boughtDate,
+            refreshDate: input.refreshDate,
+            ...(input.category ? { category: input.category } : {}),
+            ...(input.note ? { note: input.note } : {}),
+          };
+
+          return {
+            nextData: {
+              ...current,
+              selfDebtItems: [...current.selfDebtItems, newItem],
+            },
+            result: newItem,
+          };
+        });
+      },
+
+      updateSelfDebtItem: async (itemId, patch) => {
+        return commitMutation((current) => {
+          const idx = current.selfDebtItems.findIndex((item) => item.id === itemId);
+          if (idx < 0) {
+            throw new Error(`Self-debt item "${itemId}" not found.`);
+          }
+
+          const existing = current.selfDebtItems[idx]!;
+          const updated: SelfDebtItem = {
+            ...existing,
+            ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
+            ...(patch.purchasePrice !== undefined
+              ? { purchasePrice: patch.purchasePrice }
+              : {}),
+            ...(patch.boughtDate !== undefined ? { boughtDate: patch.boughtDate } : {}),
+            ...(patch.refreshDate !== undefined
+              ? { refreshDate: patch.refreshDate }
+              : {}),
+          };
+          applyOptionalStringPatch(updated, 'category', patch.category);
+          applyOptionalStringPatch(updated, 'note', patch.note);
+
+          const selfDebtItems = current.selfDebtItems.slice();
+          selfDebtItems[idx] = updated;
+
+          return {
+            nextData: {
+              ...current,
+              selfDebtItems,
+            },
+            result: updated,
+          };
+        });
+      },
+
+      closeSelfDebtItemEarly: async (itemId, closedEarlyDate, resalePrice) => {
+        const closeDate = closedEarlyDate ?? resolveToday();
+        return commitMutation((current) => {
+          const idx = current.selfDebtItems.findIndex((item) => item.id === itemId);
+          if (idx < 0) {
+            throw new Error(`Self-debt item "${itemId}" not found.`);
+          }
+
+          const updated = closeSelfDebtEarly(
+            current.selfDebtItems[idx]!,
+            closeDate,
+            resalePrice,
+          );
+          const selfDebtItems = current.selfDebtItems.slice();
+          selfDebtItems[idx] = updated;
+
+          return {
+            nextData: {
+              ...current,
+              selfDebtItems,
+            },
+            result: updated,
+          };
+        });
+      },
+
+      reopenSelfDebt: async (itemId) => {
+        return commitMutation((current) => {
+          const idx = current.selfDebtItems.findIndex((item) => item.id === itemId);
+          if (idx < 0) {
+            throw new Error(`Self-debt item "${itemId}" not found.`);
+          }
+
+          const updated = reopenSelfDebtItem(current.selfDebtItems[idx]!);
+          const selfDebtItems = current.selfDebtItems.slice();
+          selfDebtItems[idx] = updated;
+
+          return {
+            nextData: {
+              ...current,
+              selfDebtItems,
+            },
+            result: updated,
+          };
+        });
+      },
+
+      deleteSelfDebtItem: async (itemId) => {
+        await commitMutation((current) => {
+          const exists = current.selfDebtItems.some((item) => item.id === itemId);
+          if (!exists) {
+            throw new Error(`Self-debt item "${itemId}" not found.`);
+          }
+          return {
+            nextData: {
+              ...current,
+              selfDebtItems: current.selfDebtItems.filter((item) => item.id !== itemId),
+            },
+            result: undefined,
+          };
+        });
+      },
+    };
+  });
+}
+
+export const useFinansStore = createFinansStore();
+
+// Re-export fallback helper for convenience in Phase 3 AppShell wiring
+export { markFallbackExported };
