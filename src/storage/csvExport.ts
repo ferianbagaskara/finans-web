@@ -38,14 +38,21 @@ const SELF_DEBT_CSV_HEADERS = [
   'note',
 ] as const;
 
+const FORMULA_PREFIX_RE = /^(?:[=+\-@\t\r]|\s+[=+\-@])/;
+
 /**
- * Escapes a single cell value according to RFC 4180 rules.
+ * Escapes a single cell value according to RFC 4180 rules and neutralizes
+ * spreadsheet formula injection for string values starting with =, +, -, @,
+ * tab, or carriage return (including after leading whitespace).
  */
 export function escapeCsvCell(value: CsvCellValue): string {
   if (value === null || value === undefined) {
     return '';
   }
-  const str = String(value);
+  let str = String(value);
+  if (typeof value === 'string' && FORMULA_PREFIX_RE.test(str)) {
+    str = `'${str}`;
+  }
   if (
     str.includes(',') ||
     str.includes('"') ||
@@ -145,14 +152,14 @@ export function buildSelfDebtCsv(
   return encodeCsv(SELF_DEBT_CSV_HEADERS, rows);
 }
 
-export function buildFinansJsonBackup(data: FinansData): string {
+function buildFinansJsonBackup(data: FinansData): string {
   return serializeFinansData(data);
 }
 
 /**
  * Triggers a pure client-side file download via an ephemeral Blob URL.
  */
-export function triggerBlobDownload(blob: Blob, filename: string): void {
+function triggerBlobDownload(blob: Blob, filename: string): void {
   if (typeof document === 'undefined' || typeof URL.createObjectURL !== 'function') {
     throw new Error('Browser download APIs are unavailable in this environment.');
   }

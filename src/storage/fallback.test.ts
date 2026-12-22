@@ -1,5 +1,23 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createSampleFinansData } from '../engine/schema';
+import type { FinansData } from '../engine/types';
+
+function makeTestData(revision = 1, updatedAt = '2026-12-22T09:00:00.000Z'): FinansData {
+  return {
+    schemaVersion: 1,
+    meta: { revision, updatedAt, currency: 'IDR' },
+    accounts: [{ id: 'acc-1', name: 'BCA Main', tier: 'full_liquid' }],
+    snapshots: [{ id: 's-1', accountId: 'acc-1', date: '2026-12-22', balance: 15_000_000 }],
+    selfDebtItems: [
+      {
+        id: 'sd-1',
+        name: 'Laptop',
+        purchasePrice: 12_000_000,
+        boughtDate: '2026-06-01',
+        refreshDate: '2027-06-01',
+      },
+    ],
+  };
+}
 import {
   clearFallbackWorkingCopy,
   createBeforeUnloadHandler,
@@ -15,7 +33,7 @@ import { createMemoryKvStore } from './kv';
 describe('fallback adapter', () => {
   it('imports JSON text/file, validates schemaVersion 1, and preserves unknown fields', async () => {
     const kv = createMemoryKvStore();
-    const raw = createSampleFinansData('2026-12-22');
+    const raw = makeTestData();
     const extended = {
       ...raw,
       extraRoot: { note: 'keep' },
@@ -48,13 +66,45 @@ describe('fallback adapter', () => {
     expect(importedFromFile.isDirty).toBe(false);
   });
 
+  it('rejects malformed JSON and unsupported schemaVersion on import', async () => {
+    const kv = createMemoryKvStore();
+
+    await expect(
+      importFinansJsonText('{not valid json', { kv }),
+    ).rejects.toThrow(/Invalid JSON/i);
+
+    await expect(
+      importFinansJsonFile(
+        {
+          name: 'oversized.json',
+          size: 10 * 1024 * 1024 + 1,
+          async text() {
+            throw new Error('Should not read oversized file');
+          },
+        },
+        { kv },
+      ),
+    ).rejects.toThrow(/too large/i);
+
+    const badVersion = { ...makeTestData(), schemaVersion: 2 };
+    await expect(
+      importFinansJsonText(JSON.stringify(badVersion), { kv }),
+    ).rejects.toThrow();
+
+    const badFile = new File([JSON.stringify(badVersion)], 'legacy.json', {
+      type: 'application/json',
+    });
+    await expect(importFinansJsonFile(badFile, { kv })).rejects.toThrow();
+    expect(await loadFallbackWorkingCopy(kv)).toBeNull();
+  });
+
   it('tracks dirty state across IndexedDB reloads and clears it on JSON export', async () => {
     const kv = createMemoryKvStore();
-    const sample = createSampleFinansData('2026-12-22');
+    const fixture = makeTestData();
 
-    await markFallbackDirty(sample, {
+    await markFallbackDirty(fixture, {
       fileName: 'finance-data.json',
-      lastExportedMeta: { revision: 1, updatedAt: sample.meta.updatedAt },
+      lastExportedMeta: { revision: 1, updatedAt: fixture.meta.updatedAt },
       nowIso: '2026-12-22T13:00:00.000Z',
       kv,
     });
@@ -64,9 +114,9 @@ describe('fallback adapter', () => {
     expect(reloaded?.lastSavedAt).toBe('2026-12-22T13:00:00.000Z');
 
     const updatedData = {
-      ...sample,
+      ...fixture,
       meta: {
-        ...sample.meta,
+        ...fixture.meta,
         revision: 2,
         updatedAt: '2026-12-22T13:10:00.000Z',
       },

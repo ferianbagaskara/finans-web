@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pencil, RotateCcw } from 'lucide-react';
+import { Pencil, Plus, RotateCcw } from 'lucide-react';
 import { todayISODate } from '../engine/dates';
 import { computeSelfDebtTotals, evaluateSelfDebtItems } from '../engine/selfDebt';
 import type { SelfDebtItem, SelfDebtStatus } from '../engine/types';
@@ -12,7 +12,10 @@ interface SelfDebtPageProps {
   onEditPurchase?: (item: SelfDebtItem) => void;
 }
 
-export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({ onEditPurchase }) => {
+export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
+  onOpenAddPurchase,
+  onEditPurchase,
+}) => {
   const selfDebtItems = useFinansStore((s) => s.data.selfDebtItems);
   const reopenSelfDebt = useFinansStore((s) => s.reopenSelfDebt);
   const pushToast = useFinansStore((s) => s.pushToast);
@@ -174,12 +177,31 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({ onEditPurchase }) =>
         </div>
 
         {filteredViews.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border-hairline p-8 text-center text-[13px] text-ink-muted">
-            {effectiveFilter === 'active'
-              ? 'No active self-debt purchases.'
-              : effectiveFilter === 'paid_off'
-                ? 'No paid off purchases yet.'
-                : 'No closed early purchases.'}
+          <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border-hairline p-8 text-center">
+            <p className="text-[13px] font-medium text-ink-primary">
+              {effectiveFilter === 'active'
+                ? 'No active self-debt purchases yet.'
+                : effectiveFilter === 'paid_off'
+                  ? 'No paid off purchases yet.'
+                  : 'No closed early purchases.'}
+            </p>
+            {effectiveFilter === 'active' && (
+              <>
+                <p className="mt-1 max-w-[360px] text-[12px] text-ink-muted">
+                  Track cash purchases that count down automatically every day.
+                </p>
+                {onOpenAddPurchase && (
+                  <button
+                    type="button"
+                    onClick={onOpenAddPurchase}
+                    className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    Add your first purchase
+                  </button>
+                )}
+              </>
+            )}
           </div>
         ) : (
           <>

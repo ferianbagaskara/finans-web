@@ -1,15 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createSampleFinansData } from '../engine/schema';
+import { ZodError } from 'zod';
 import type { FinansData } from '../engine/types';
 import { SyncConflictError } from './conflictGuard';
 import {
   clearPersistedFileHandle,
+  extractDroppedJsonInput,
+  formatFinansFileError,
   inspectPersistedHandleState,
   loadPersistedFileHandle,
+  loadPersistedFileHandleMeta,
+  openDroppedFileHandle,
   pickExistingFinansFile,
   pickSaveFinansFile,
+  readFinansDataFromHandle,
   readFinansDataIfPermitted,
   savePersistedFileHandle,
+  savePersistedFileHandleMeta,
   writeFinansDataWithConflictGuard,
   writeRawFinansDataToHandle,
   type FileHandleLike,
@@ -17,6 +23,16 @@ import {
   type FilePickerHost,
 } from './fileSystem';
 import { createMemoryKvStore } from './kv';
+
+function makeTestData(revision = 1, updatedAt = '2026-12-22T09:00:00.000Z'): FinansData {
+  return {
+    schemaVersion: 1,
+    meta: { revision, updatedAt, currency: 'IDR' },
+    accounts: [{ id: 'acc-1', name: 'BCA Main', tier: 'full_liquid' }],
+    snapshots: [{ id: 's-1', accountId: 'acc-1', date: '2026-12-22', balance: 15_000_000 }],
+    selfDebtItems: [],
+  };
+}
 
 function createMockFileHandle(options: {
   name?: string;
@@ -128,7 +144,7 @@ describe('fileSystem adapter', () => {
       }),
     };
 
-    const data = createSampleFinansData('2026-12-22');
+    const data = makeTestData();
     expect(await pickExistingFinansFile({ host, kv })).toBeNull();
     expect(await pickSaveFinansFile(data, { host, kv })).toBeNull();
     expect(await loadPersistedFileHandle(kv)).toBeNull();
@@ -136,14 +152,14 @@ describe('fileSystem adapter', () => {
 
   it('picks, reads, and writes finance-data.json while preserving unknown fields', async () => {
     const kv = createMemoryKvStore();
-    const sample = createSampleFinansData('2026-12-22') as FinansData & {
+    const fixture = makeTestData() as FinansData & {
       futureExt: string;
     };
-    sample.futureExt = 'preserve-me';
-    sample.meta.deviceTag = 'macbook-pro';
+    fixture.futureExt = 'preserve-me';
+    fixture.meta.deviceTag = 'macbook-pro';
 
     const mock = createMockFileHandle({
-      initialContent: JSON.stringify(sample),
+      initialContent: JSON.stringify(fixture),
       permission: 'granted',
     });
     const host: FilePickerHost = {
@@ -175,23 +191,21 @@ describe('fileSystem adapter', () => {
   });
 
   it('ignores OS File.lastModified changes when meta matches within jitter tolerance', async () => {
-    const sample = createSampleFinansData('2026-12-22');
-    sample.meta.revision = 3;
-    sample.meta.updatedAt = '2026-12-22T10:00:00.000Z';
+    const fixture = makeTestData(3, '2026-12-22T10:00:00.000Z');
 
     const mock = createMockFileHandle({
       initialContent: JSON.stringify({
-        ...sample,
-        meta: { ...sample.meta, updatedAt: '2026-12-22T10:00:01.500Z' },
+        ...fixture,
+        meta: { ...fixture.meta, updatedAt: '2026-12-22T10:00:01.500Z' },
       }),
       // OS / cloud sync touched file mtime hours later
       initialLastModified: 1_900_000_000_000,
     });
 
     const nextData: FinansData = {
-      ...sample,
+      ...fixture,
       meta: {
-        ...sample.meta,
+        ...fixture.meta,
         revision: 4,
         updatedAt: '2026-12-22T10:05:00.000Z',
       },
@@ -209,18 +223,16 @@ describe('fileSystem adapter', () => {
   });
 
   it('throws SyncConflictError and never opens createWritable() on external modification', async () => {
-    const sample = createSampleFinansData('2026-12-22');
-    sample.meta.revision = 10;
-    sample.meta.updatedAt = '2026-12-22T10:15:00.000Z';
+    const fixture = makeTestData(10, '2026-12-22T10:15:00.000Z');
 
     const mock = createMockFileHandle({
-      initialContent: JSON.stringify(sample),
+      initialContent: JSON.stringify(fixture),
     });
 
     const localEdit: FinansData = {
-      ...sample,
+      ...fixture,
       meta: {
-        ...sample.meta,
+        ...fixture.meta,
         revision: 9,
         updatedAt: '2026-12-22T10:12:00.000Z',
       },
@@ -239,9 +251,9 @@ describe('fileSystem adapter', () => {
   });
 
   it('returns null on readFinansDataIfPermitted when read permission is not granted', async () => {
-    const sample = createSampleFinansData('2026-12-22');
+    const fixture = makeTestData();
     const mock = createMockFileHandle({
-      initialContent: JSON.stringify(sample),
+      initialContent: JSON.stringify(fixture),
       permission: 'prompt',
     });
 
@@ -250,16 +262,170 @@ describe('fileSystem adapter', () => {
   });
 
   it('aborts the writable stream if write throws', async () => {
-    const sample = createSampleFinansData('2026-12-22');
+    const fixture = makeTestData();
     const mock = createMockFileHandle({
-      initialContent: JSON.stringify(sample),
+      initialContent: JSON.stringify(fixture),
       failWrite: new Error('Disk full'),
     });
 
-    await expect(writeRawFinansDataToHandle(mock.handle, sample)).rejects.toThrow(
+    await expect(writeRawFinansDataToHandle(mock.handle, fixture)).rejects.toThrow(
       'Disk full',
     );
     const stream = await mock.createWritable.mock.results[0]?.value;
     expect(stream.abort).toHaveBeenCalledTimes(1);
+  });
+
+  it('persists and clears handle metadata alongside the file handle', async () => {
+    const kv = createMemoryKvStore();
+    const mock = createMockFileHandle({ permission: 'granted' });
+    await savePersistedFileHandle(mock.handle, kv);
+    await savePersistedFileHandleMeta(
+      { fileName: 'finance-data.json', lastOpenedAt: '2026-12-22T09:00:00.000Z' },
+      kv,
+    );
+
+    expect(await loadPersistedFileHandleMeta(kv)).toEqual({
+      fileName: 'finance-data.json',
+      lastOpenedAt: '2026-12-22T09:00:00.000Z',
+    });
+
+    await clearPersistedFileHandle(kv);
+    expect(await loadPersistedFileHandle(kv)).toBeNull();
+    expect(await loadPersistedFileHandleMeta(kv)).toBeNull();
+  });
+
+  it('extracts dropped handles or falls back to plain File and rejects folders', async () => {
+    const fixture = makeTestData();
+    const mock = createMockFileHandle({ initialContent: JSON.stringify(fixture) });
+    const plainFile = new File([JSON.stringify(fixture)], 'dropped.json', {
+      type: 'application/json',
+    });
+
+    const handleDrop = await extractDroppedJsonInput(
+      {
+        items: [
+          {
+            kind: 'file',
+            getAsFileSystemHandle: async () => mock.handle,
+            getAsFile: () => plainFile,
+          },
+        ],
+        files: [plainFile],
+      },
+      true,
+    );
+    expect(handleDrop).toEqual({ kind: 'handle', handle: mock.handle });
+
+    const fallbackDrop = await extractDroppedJsonInput(
+      {
+        items: [
+          {
+            kind: 'file',
+            getAsFileSystemHandle: async () => mock.handle,
+            getAsFile: () => plainFile,
+          },
+        ],
+        files: [plainFile],
+      },
+      false,
+    );
+    expect(fallbackDrop).toEqual({ kind: 'file', file: plainFile });
+
+    await expect(
+      extractDroppedJsonInput(
+        {
+          items: [
+            {
+              kind: 'file',
+              getAsFileSystemHandle: async () => ({ kind: 'directory' }),
+            },
+          ],
+        },
+        true,
+      ),
+    ).rejects.toThrow(/not a folder/i);
+  });
+
+  it('opens valid dropped handles, falls back when permission denied, and rejects invalid JSON', async () => {
+    const kv = createMemoryKvStore();
+    const fixture = makeTestData(2);
+    const grantedMock = createMockFileHandle({
+      initialContent: JSON.stringify(fixture),
+      permission: 'granted',
+    });
+
+    const opened = await openDroppedFileHandle(grantedMock.handle, {
+      kv,
+      nowIso: '2026-12-22T12:00:00.000Z',
+    });
+    expect(opened.mode).toBe('file_system');
+    expect(await loadPersistedFileHandleMeta(kv)).toEqual({
+      fileName: 'finance-data.json',
+      lastOpenedAt: '2026-12-22T12:00:00.000Z',
+    });
+
+    const deniedMock = createMockFileHandle({
+      initialContent: JSON.stringify(fixture),
+      permission: 'denied',
+      requestResult: 'denied',
+    });
+    const fallbackOpened = await openDroppedFileHandle(deniedMock.handle, {
+      kv: createMemoryKvStore(),
+    });
+    expect(fallbackOpened.mode).toBe('fallback');
+
+    const malformedMock = createMockFileHandle({ initialContent: '{bad json' });
+    await expect(openDroppedFileHandle(malformedMock.handle, { kv })).rejects.toThrow(
+      /Invalid JSON/i,
+    );
+
+    const badVersionMock = createMockFileHandle({
+      initialContent: JSON.stringify({ ...fixture, schemaVersion: 99 }),
+    });
+    await expect(openDroppedFileHandle(badVersionMock.handle, { kv })).rejects.toThrow(
+      ZodError,
+    );
+    expect(
+      formatFinansFileError(
+        new ZodError([
+          {
+            code: 'invalid_literal',
+            expected: 1,
+            path: ['schemaVersion'],
+            message: 'Invalid literal value',
+          } as never,
+        ]),
+      ),
+    ).toContain('schemaVersion 1');
+    expect(formatFinansFileError(new Error('Invalid JSON in "x.json": bad'))).toContain(
+      'Malformed JSON',
+    );
+  });
+
+  it('rejects files larger than 10 MB before reading contents', async () => {
+    const oversizedHandle = {
+      kind: 'file' as const,
+      name: 'huge.json',
+      async getFile() {
+        return {
+          name: 'huge.json',
+          size: 10 * 1024 * 1024 + 1,
+          lastModified: 0,
+          async text() {
+            throw new Error('Should not read oversized file');
+          },
+        } as unknown as File;
+      },
+      async createWritable() {
+        throw new Error('unused');
+      },
+    };
+
+    await expect(readFinansDataFromHandle(oversizedHandle)).rejects.toThrow(
+      /too large/i,
+    );
+    expect(formatFinansFileError(new Error('File is too large (maximum size is 10 MB).'))).toContain(
+      '10 MB',
+    );
   });
 });

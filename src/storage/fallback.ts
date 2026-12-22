@@ -1,11 +1,15 @@
-import { parseFinansData } from '../engine/schema';
+import {
+  MAX_FINANS_FILE_BYTES,
+  parseFinansData,
+  parseUntrustedFinansJson,
+} from '../engine/schema';
 import type { FinansData } from '../engine/types';
 import type { MetaSnapshot } from './conflictGuard';
 import { downloadFinansJsonBackup, type BlobDownloadTrigger } from './csvExport';
 import { DEFAULT_FINANS_FILENAME } from './fileSystem';
 import { getDefaultKvStore, type KeyValueStore } from './kv';
 
-export const FALLBACK_WORKING_COPY_KEY = 'finans:fallback-working-copy:v1';
+const FALLBACK_WORKING_COPY_KEY = 'finans:fallback-working-copy:v1';
 
 export interface FallbackWorkingCopy {
   data: FinansData;
@@ -54,7 +58,7 @@ export async function loadFallbackWorkingCopy(
   };
 }
 
-export async function saveFallbackWorkingCopy(
+async function saveFallbackWorkingCopy(
   params: {
     data: FinansData;
     isDirty: boolean;
@@ -139,15 +143,7 @@ export async function importFinansJsonText(
     kv?: KeyValueStore;
   },
 ): Promise<FallbackWorkingCopy> {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(rawJson);
-  } catch (err) {
-    const detail = err instanceof Error ? err.message : 'Unknown JSON parse error';
-    throw new Error(`Could not parse JSON file: ${detail}`);
-  }
-
-  const data = parseFinansData(parsed);
+  const data = parseUntrustedFinansJson(rawJson, options?.fileName);
   return markFallbackExported(data, {
     fileName: options?.fileName ?? DEFAULT_FINANS_FILENAME,
     nowIso: options?.nowIso,
@@ -156,12 +152,15 @@ export async function importFinansJsonText(
 }
 
 export async function importFinansJsonFile(
-  file: Pick<File, 'text' | 'name'>,
+  file: Pick<File, 'text' | 'name'> & { size?: number },
   options?: {
     nowIso?: string;
     kv?: KeyValueStore;
   },
 ): Promise<FallbackWorkingCopy> {
+  if (typeof file.size === 'number' && file.size > MAX_FINANS_FILE_BYTES) {
+    throw new Error('File is too large (maximum size is 10 MB).');
+  }
   const text = await file.text();
   return importFinansJsonText(text, {
     fileName: file.name || DEFAULT_FINANS_FILENAME,

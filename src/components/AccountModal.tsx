@@ -11,12 +11,14 @@ import { ConfirmDeleteButton } from './ConfirmDeleteButton';
 interface AccountModalProps {
   open: boolean;
   account: Account | null;
+  defaultTier?: LiquidityTier;
   onOpenChange: (open: boolean) => void;
 }
 
 export const AccountModal: React.FC<AccountModalProps> = ({
   open,
   account,
+  defaultTier,
   onOpenChange,
 }) => {
   const snapshots = useFinansStore((s) => s.data.snapshots);
@@ -65,12 +67,12 @@ export const AccountModal: React.FC<AccountModalProps> = ({
       setInitialBalance('');
     } else {
       setName('');
-      setTier('full_liquid');
+      setTier(defaultTier ?? 'full_liquid');
       setCategory('');
       setMaturityDate('');
       setInitialBalance('');
     }
-  }, [open, account]);
+  }, [open, account, defaultTier]);
 
   const accountSnapshots = useMemo<Snapshot[]>(() => {
     if (!account) return [];

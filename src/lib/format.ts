@@ -126,3 +126,18 @@ export function formatYearMonthLong(ym: YearMonth): string {
   const { year, month } = parseYearMonth(ym);
   return `${SHORT_MONTHS[month - 1]} ${year}`;
 }
+
+const lastOpenedFormatter = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+});
+
+export function formatLastOpened(iso: string | null): string | null {
+  if (!iso) return null;
+  const ms = Date.parse(iso);
+  if (Number.isNaN(ms)) return null;
+  return lastOpenedFormatter.format(new Date(ms));
+}

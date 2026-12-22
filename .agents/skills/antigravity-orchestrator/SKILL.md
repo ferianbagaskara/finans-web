@@ -13,7 +13,7 @@ Antigravity's Orchestrator runs a read-only Planner followed by a fast Executor.
 4. **Scoped Verification Command:** Exact command the Executor runs before reporting done (`npx vitest run src/engine/dates.test.ts` or full `npm run typecheck && npm test && npm run build`).
 
 ## 2. Quota & Token Guardrails
-- **Read Only What Matters:** Start every session by reading `PROGRESS.md` first, then open only files tied to the active phase. Never read `package-lock.json`, `dist/`, or unrelated pages.
+- **Read Only What Matters:** Start every session by reading `docs/PROGRESS.md` first, then open only files tied to the active phase. Never read `package-lock.json`, `dist/`, or unrelated pages.
 - **Types First:** Always lock `src/engine/types.ts` before building `src/storage/` or `src/pages/` so downstream code compiles on the first pass.
-- **One Milestone Per Turn:** Execute one phase (or sub-phase) per Orchestrator run, update `PROGRESS.md`, and stop for user review. Remind the user to run `/compact` between phases.
+- **One Milestone Per Turn:** Execute one phase (or sub-phase) per Orchestrator run, update `docs/PROGRESS.md`, and stop for user review. Remind the user to run `/compact` between phases.
 - **If Using Multi-Agent Fan-Out (`/swarm`):** Strictly enforce disjoint ownership—`math-storage-engineer` owns `src/engine/**`, `src/storage/**`, `src/store/**`; `ui-craftsman` owns `src/components/**`, `src/pages/**`, `src/styles/**`. Never touch `package.json` in parallel.

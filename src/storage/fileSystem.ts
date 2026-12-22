@@ -1,4 +1,9 @@
-import { parseFinansData } from '../engine/schema';
+import { ZodError } from 'zod';
+import {
+  MAX_FINANS_FILE_BYTES,
+  parseFinansData,
+  parseUntrustedFinansJson,
+} from '../engine/schema';
 import type { FinansData } from '../engine/types';
 import { assertNoWriteConflict, type MetaSnapshot } from './conflictGuard';
 import { getDefaultKvStore, type KeyValueStore } from './kv';
@@ -43,8 +48,24 @@ export interface FilePickerHost {
   }) => Promise<FileHandleLike>;
 }
 
-export const FILE_HANDLE_STORAGE_KEY = 'finans:file-handle:v1';
+const FILE_HANDLE_STORAGE_KEY = 'finans:file-handle:v1';
+const FILE_HANDLE_META_STORAGE_KEY = 'finans:file-handle-meta:v1';
 export const DEFAULT_FINANS_FILENAME = 'finance-data.json';
+
+export interface PersistedFileHandleMeta {
+  fileName: string;
+  lastOpenedAt: string;
+}
+
+export interface DroppedDataTransferItemLike {
+  kind?: string;
+  getAsFile?: () => File | null;
+  getAsFileSystemHandle?: () => Promise<FileHandleLike | { kind: string } | null>;
+}
+
+export type DroppedJsonInput =
+  | { kind: 'handle'; handle: FileHandleLike }
+  | { kind: 'file'; file: File };
 
 const JSON_PICKER_TYPES: FilePickerTypeOption[] = [
   {
@@ -70,7 +91,7 @@ export function isFileSystemAccessSupported(host?: FilePickerHost): boolean {
   );
 }
 
-export function isPickerAbortError(error: unknown): boolean {
+function isPickerAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === 'AbortError';
 }
 
@@ -93,13 +114,44 @@ export async function loadPersistedFileHandle(
   return stored ?? null;
 }
 
+export async function savePersistedFileHandleMeta(
+  meta: PersistedFileHandleMeta,
+  kv: KeyValueStore = getDefaultKvStore(),
+): Promise<void> {
+  await kv.set(FILE_HANDLE_META_STORAGE_KEY, meta);
+}
+
+export async function loadPersistedFileHandleMeta(
+  kv: KeyValueStore = getDefaultKvStore(),
+): Promise<PersistedFileHandleMeta | null> {
+  const stored = await kv.get<Partial<PersistedFileHandleMeta>>(FILE_HANDLE_META_STORAGE_KEY);
+  if (
+    !stored ||
+    typeof stored.fileName !== 'string' ||
+    typeof stored.lastOpenedAt !== 'string'
+  ) {
+    return null;
+  }
+  return {
+    fileName: stored.fileName,
+    lastOpenedAt: stored.lastOpenedAt,
+  };
+}
+
+async function clearPersistedFileHandleMeta(
+  kv: KeyValueStore = getDefaultKvStore(),
+): Promise<void> {
+  await kv.del(FILE_HANDLE_META_STORAGE_KEY);
+}
+
 export async function clearPersistedFileHandle(
   kv: KeyValueStore = getDefaultKvStore(),
 ): Promise<void> {
   await kv.del(FILE_HANDLE_STORAGE_KEY);
+  await clearPersistedFileHandleMeta(kv);
 }
 
-export async function queryFileHandlePermission(
+async function queryFileHandlePermission(
   handle: FileHandleLike,
   mode: FilePermissionMode = 'readwrite',
 ): Promise<FilePermissionState> {
@@ -158,19 +210,16 @@ export async function readFinansDataFromHandle(handle: FileHandleLike): Promise<
   fileName: string;
 }> {
   const file = await handle.getFile();
-  const rawText = await file.text();
-  let parsedJson: unknown;
-  try {
-    parsedJson = JSON.parse(rawText);
-  } catch (err) {
-    const detail = err instanceof Error ? err.message : 'Unknown JSON parse error';
-    throw new Error(`Invalid JSON in "${file.name}": ${detail}`);
+  if (typeof file.size === 'number' && file.size > MAX_FINANS_FILE_BYTES) {
+    throw new Error('File is too large (maximum size is 10 MB).');
   }
-  const data = parseFinansData(parsedJson);
+  const rawText = await file.text();
+  const fileName = file.name || handle.name;
+  const data = parseUntrustedFinansJson(rawText, fileName);
   return {
     data,
     lastModified: file.lastModified,
-    fileName: file.name || handle.name,
+    fileName,
   };
 }
 
@@ -330,4 +379,128 @@ export async function pickSaveFinansFile(
     lastModified: writeResult.lastModified,
     fileName: handle.name || options?.suggestedName || DEFAULT_FINANS_FILENAME,
   };
+}
+
+export async function extractDroppedJsonInput(
+  dataTransfer: {
+    items?: ArrayLike<DroppedDataTransferItemLike> | null;
+    files?: ArrayLike<File> | null;
+  },
+  allowFileSystemHandle: boolean,
+): Promise<DroppedJsonInput | null> {
+  let firstFileItem: DroppedDataTransferItemLike | null = null;
+  if (dataTransfer.items) {
+    for (let i = 0; i < dataTransfer.items.length; i += 1) {
+      const candidate = dataTransfer.items[i];
+      if (candidate && candidate.kind === 'file') {
+        firstFileItem = candidate;
+        break;
+      }
+    }
+  }
+
+  if (
+    firstFileItem &&
+    allowFileSystemHandle &&
+    typeof firstFileItem.getAsFileSystemHandle === 'function'
+  ) {
+    try {
+      const handle = await firstFileItem.getAsFileSystemHandle();
+      if (handle) {
+        if (handle.kind === 'file') {
+          return { kind: 'handle', handle: handle as FileHandleLike };
+        }
+        throw new Error('Please drop a finance-data.json file, not a folder.');
+      }
+    } catch (err) {
+      if (err instanceof Error && err.message.includes('not a folder')) {
+        throw err;
+      }
+      // Fall back cleanly to reading as a plain File below
+    }
+  }
+
+  const fallbackFromItem = firstFileItem?.getAsFile?.() ?? null;
+  const fallbackFromFiles =
+    dataTransfer.files && dataTransfer.files.length > 0 ? dataTransfer.files[0] ?? null : null;
+  const file = fallbackFromItem ?? fallbackFromFiles;
+  if (file) {
+    return { kind: 'file', file };
+  }
+
+  return null;
+}
+
+export async function openDroppedFileHandle(
+  handle: FileHandleLike,
+  options?: {
+    kv?: KeyValueStore;
+    nowIso?: string;
+  },
+): Promise<
+  | {
+      mode: 'file_system';
+      handle: FileHandleLike;
+      data: FinansData;
+      lastModified: number;
+      fileName: string;
+    }
+  | {
+      mode: 'fallback';
+      file: File;
+      data: FinansData;
+      fileName: string;
+    }
+> {
+  const readResult = await readFinansDataFromHandle(handle);
+  const permission = await requestFileHandlePermission(handle, 'readwrite');
+  if (permission === 'granted') {
+    const kv = options?.kv;
+    const nowIso = options?.nowIso ?? new Date().toISOString();
+    await savePersistedFileHandle(handle, kv);
+    await savePersistedFileHandleMeta(
+      { fileName: readResult.fileName, lastOpenedAt: nowIso },
+      kv,
+    );
+    return {
+      mode: 'file_system',
+      handle,
+      ...readResult,
+    };
+  }
+
+  const file = await handle.getFile();
+  return {
+    mode: 'fallback',
+    file,
+    data: readResult.data,
+    fileName: readResult.fileName,
+  };
+}
+
+export function formatFinansFileError(error: unknown): string {
+  if (error instanceof ZodError) {
+    const hasUnsupportedVersion = error.issues.some(
+      (issue) => issue.path[0] === 'schemaVersion',
+    );
+    if (hasUnsupportedVersion) {
+      return 'Unsupported file format. Expected a FINANS schemaVersion 1 file.';
+    }
+    const firstIssue = error.issues[0];
+    const message = firstIssue?.message ?? 'Schema validation failed.';
+    return `Invalid finance-data.json structure: ${message}`;
+  }
+
+  if (
+    error instanceof SyntaxError ||
+    (error instanceof Error && /^(Invalid JSON|Could not parse JSON)/i.test(error.message))
+  ) {
+    return 'Malformed JSON file. Please choose a valid finance-data.json file.';
+  }
+
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+
+  return 'Could not open this file. Please choose a valid finance-data.json file.';
 }

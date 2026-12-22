@@ -196,4 +196,21 @@ describe('wealth', () => {
     expect(byTier.full_liquid.hiddenCount).toBe(1);
     expect(byTier.semi_liquid.hiddenCount).toBe(0);
   });
+
+  it('handles empty accounts and snapshots with zero NaN or division-by-zero errors', () => {
+    const summary = computeWealthSummary([], [], '2026-12-22');
+    expect(summary.total).toBe(0);
+    expect(summary.momDelta).toBeNull();
+    expect(summary.momPercent).toBeNull();
+    for (const tier of ['full_liquid', 'semi_liquid', 'non_liquid'] as const) {
+      expect(summary.byTier[tier].total).toBe(0);
+      expect(summary.byTier[tier].sharePercent).toBe(0);
+      expect(Number.isNaN(summary.byTier[tier].sharePercent)).toBe(false);
+      expect(summary.byTier[tier].accounts).toEqual([]);
+      expect(summary.byTier[tier].topAccounts).toEqual([]);
+      expect(summary.byTier[tier].hiddenCount).toBe(0);
+    }
+
+    expect(computeMonthlyWealthSeries([], [], '2026-12-22', 'ALL')).toEqual([]);
+  });
 });

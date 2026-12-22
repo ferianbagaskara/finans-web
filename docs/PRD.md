@@ -37,10 +37,12 @@
      2. **`Active self-debt items`:** Clean vertical bar chart showing the integer count of active self-debt items per month across the selected range.
 
 ## 4. Client-Side File Lifecycle
-- **Direct Local File Mode (Desktop Chromium — File System Access API):** User connects `finance-data.json` via file picker; handle persists in `IndexedDB` for one-click permission re-grant on revisit. Writes via `FileSystemFileHandle.createWritable()`.
+- **Strict Document-First Connection Gate (No Sample-Data Preview):** The app never auto-loads sample data on startup. Before entering the 4-tab workspace, users land on a calm, minimal `ConnectionGate` (`[Logo] FINANS` header only) to reconnect a recent file, open an existing `finance-data.json` (picker or drag-and-drop), or create a brand-new empty file via `createEmptyFinanceData()`.
+- **Conditional Recent / Reconnect Panel:** Shown only when `IndexedDB` holds a persisted `FileSystemFileHandle` (Desktop Chromium) or a saved browser working copy (fallback browsers), displaying filename, last-opened timestamp, storage label (`Local file` or `Browser working copy` — never fabricating an OS path), and one-click *Continue with this file →*.
+- **Direct Local File Mode (Desktop Chromium — File System Access API):** Connects `finance-data.json` via `showOpenFilePicker` or `showSaveFilePicker` (and attempts `DataTransferItem.getAsFileSystemHandle()` on drop, falling back cleanly to a browser working copy if needed). Handle and metadata persist in `IndexedDB` for revisit reconnection; writes use `FileSystemFileHandle.createWritable()`.
 - **Jitter-Free Conflict Guard & Focus Refresh:** Compares on-disk `meta.revision` and `meta.updatedAt` before saving (ignoring harmless OS/sync timestamp jitter). External modifications raise `SyncConflictError` and show `ConflictBanner` (*Download local copy* or *Reload latest from file*). Window focus checks metadata and shows a quiet non-blocking banner (`Newer file detected · Reload`).
-- **Universal Import/Export Mode (Safari, Firefox, Mobile & Tablet):** Loads `finance-data.json` into a local `IndexedDB` working copy and exports an updated `finance-data.json` on save, with an unsaved-changes indicator and `beforeunload` guard.
-- **Exports:** Client-side downloads for full `finance-data.json` backup, Snapshots CSV, and Self-Debt CSV.
+- **Universal Import/Export Mode (Safari, Firefox, Mobile & Tablet):** Loads `finance-data.json` into a local `IndexedDB` working copy (or initializes an empty working copy with unsaved indicator active) and exports an updated `finance-data.json` on save, with `beforeunload` protection.
+- **Close / Switch File & Exports:** The in-app file status menu provides *Close / Switch file* to return to the Connection Gate without erasing the recent handle/working copy, plus client-side downloads for full `finance-data.json` backup, Snapshots CSV, and Self-Debt CSV.
 
 ## 5. Desktop Ergonomics & Mobile Responsiveness
 - **Desktop shortcuts:** `1`–`4` tab switching, `U` open `BulkUpdateDrawer`, `N` add new account/item, `Shift + H` privacy blur, `Esc` dismiss modal/drawer.

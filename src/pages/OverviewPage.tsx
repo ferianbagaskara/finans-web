@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Plus } from 'lucide-react';
 import {
   CartesianGrid,
   Line,
@@ -78,10 +78,15 @@ const WealthTooltip: React.FC<OverviewTooltipProps> = ({ active, payload }) => {
 
 interface OverviewPageProps {
   onOpenBulkUpdate?: () => void;
+  onOpenAddAccount?: () => void;
   onOpenAddPurchase?: () => void;
 }
 
-export const OverviewPage: React.FC<OverviewPageProps> = () => {
+export const OverviewPage: React.FC<OverviewPageProps> = ({
+  onOpenBulkUpdate,
+  onOpenAddAccount,
+  onOpenAddPurchase,
+}) => {
   const accounts = useFinansStore((s) => s.data.accounts);
   const snapshots = useFinansStore((s) => s.data.snapshots);
   const selfDebtItems = useFinansStore((s) => s.data.selfDebtItems);
@@ -171,7 +176,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = () => {
                 className="h-2 w-2 rounded-full bg-debt-walnut"
                 aria-hidden="true"
               />
-              {debtTotals.activeCount} active
+              {debtTotals.activeCount} {debtTotals.activeCount === 1 ? 'item' : 'items'}
             </span>
           </div>
           <p className="mt-2 text-[26px] leading-tight font-bold tracking-[-0.02em] text-ink-primary md:text-[30px]">
@@ -204,9 +209,31 @@ export const OverviewPage: React.FC<OverviewPageProps> = () => {
           />
         </div>
 
-        {wealthSeries.length === 0 ? (
-          <div className="mt-6 flex h-[220px] items-center justify-center rounded-xl border border-dashed border-border-hairline text-[13px] text-ink-muted">
-            Add an account and snapshot to plot your wealth trend.
+        {snapshots.length === 0 || wealthSeries.length === 0 ? (
+          <div className="mt-5 flex h-[240px] flex-col items-center justify-center rounded-xl border border-dashed border-border-hairline px-6 text-center md:h-[280px]">
+            <p className="text-[14px] font-medium text-ink-primary">No wealth snapshots yet</p>
+            <p className="mt-1 max-w-[360px] text-[12px] text-ink-muted">
+              Add an account and record your first balance to see total wealth over time.
+            </p>
+            {accounts.length === 0 && onOpenAddAccount ? (
+              <button
+                type="button"
+                onClick={onOpenAddAccount}
+                className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Add your first account
+              </button>
+            ) : accounts.length > 0 && onOpenBulkUpdate ? (
+              <button
+                type="button"
+                onClick={onOpenBulkUpdate}
+                className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                Update balances
+              </button>
+            ) : null}
           </div>
         ) : (
           <div className="mt-5 h-[240px] w-full md:h-[280px]">
@@ -246,7 +273,11 @@ export const OverviewPage: React.FC<OverviewPageProps> = () => {
                   name="Total wealth"
                   stroke="#1F2937"
                   strokeWidth={2}
-                  dot={false}
+                  dot={
+                    wealthSeries.length === 1
+                      ? { r: 4, fill: '#1F2937', stroke: '#FFFFFF', strokeWidth: 2 }
+                      : false
+                  }
                   activeDot={{
                     r: 4,
                     fill: '#1F2937',
@@ -278,56 +309,72 @@ export const OverviewPage: React.FC<OverviewPageProps> = () => {
             </button>
           </div>
 
-          <div className="flex flex-col divide-y divide-border-hairline">
-            {LIQUIDITY_TIERS.map((tier) => {
-              const tierSummary = summary.byTier[tier];
-              const meta = TIER_META[tier];
-              return (
-                <div key={tier} className="py-3.5 first:pt-0 last:pb-0">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-ink-primary">
-                      <span
-                        className="h-2.5 w-2.5 rounded-full"
-                        style={{ backgroundColor: meta.fill }}
-                        aria-hidden="true"
-                      />
-                      {meta.label}
-                    </span>
-                    <span className="text-[13px] font-semibold text-ink-primary">
-                      <PrivacyValue>{formatIDR(tierSummary.total)}</PrivacyValue>
-                    </span>
+          {accounts.length === 0 ? (
+            <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border-hairline p-6 text-center">
+              <p className="text-[13px] text-ink-muted">No accounts added yet.</p>
+              {onOpenAddAccount && (
+                <button
+                  type="button"
+                  onClick={onOpenAddAccount}
+                  className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  Add your first account
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="flex flex-col divide-y divide-border-hairline">
+              {LIQUIDITY_TIERS.map((tier) => {
+                const tierSummary = summary.byTier[tier];
+                const meta = TIER_META[tier];
+                return (
+                  <div key={tier} className="py-3.5 first:pt-0 last:pb-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-2 text-[13px] font-semibold text-ink-primary">
+                        <span
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{ backgroundColor: meta.fill }}
+                          aria-hidden="true"
+                        />
+                        {meta.label}
+                      </span>
+                      <span className="text-[13px] font-semibold text-ink-primary">
+                        <PrivacyValue>{formatIDR(tierSummary.total)}</PrivacyValue>
+                      </span>
+                    </div>
+
+                    {tierSummary.topAccounts.length === 0 ? (
+                      <p className="mt-2 pl-4.5 text-[12px] text-ink-muted">No accounts yet</p>
+                    ) : (
+                      <ul className="mt-2 space-y-1.5 pl-4.5">
+                        {tierSummary.topAccounts.map((view) => (
+                          <li
+                            key={view.account.id}
+                            className="flex items-center justify-between gap-3 text-[13px]"
+                          >
+                            <span className="min-w-0 truncate text-ink-muted">
+                              {view.account.name}
+                            </span>
+                            <span className="shrink-0 font-medium text-ink-primary">
+                              <PrivacyValue>{formatIDR(view.balance)}</PrivacyValue>
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+
+                    {tierSummary.hiddenCount > 0 && (
+                      <p className="mt-1.5 pl-4.5 text-[12px] font-medium text-ink-muted tabular-nums">
+                        +{tierSummary.hiddenCount} more{' '}
+                        {tierSummary.hiddenCount === 1 ? 'account' : 'accounts'}
+                      </p>
+                    )}
                   </div>
-
-                  {tierSummary.topAccounts.length === 0 ? (
-                    <p className="mt-2 pl-4.5 text-[12px] text-ink-muted">No accounts yet</p>
-                  ) : (
-                    <ul className="mt-2 space-y-1.5 pl-4.5">
-                      {tierSummary.topAccounts.map((view) => (
-                        <li
-                          key={view.account.id}
-                          className="flex items-center justify-between gap-3 text-[13px]"
-                        >
-                          <span className="min-w-0 truncate text-ink-muted">
-                            {view.account.name}
-                          </span>
-                          <span className="shrink-0 font-medium text-ink-primary">
-                            <PrivacyValue>{formatIDR(view.balance)}</PrivacyValue>
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-
-                  {tierSummary.hiddenCount > 0 && (
-                    <p className="mt-1.5 pl-4.5 text-[12px] font-medium text-ink-muted tabular-nums">
-                      +{tierSummary.hiddenCount} more{' '}
-                      {tierSummary.hiddenCount === 1 ? 'account' : 'accounts'}
-                    </p>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </section>
 
         {/* Self-debt preview */}
@@ -352,8 +399,18 @@ export const OverviewPage: React.FC<OverviewPageProps> = () => {
           </div>
 
           {debtPreview.topItems.length === 0 ? (
-            <div className="flex flex-1 items-center justify-center rounded-xl border border-dashed border-border-hairline p-6 text-[13px] text-ink-muted">
-              No active self-debt items.
+            <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border-hairline p-6 text-center">
+              <p className="text-[13px] text-ink-muted">No active self-debt items yet.</p>
+              {onOpenAddPurchase && (
+                <button
+                  type="button"
+                  onClick={onOpenAddPurchase}
+                  className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  Add your first purchase
+                </button>
+              )}
             </div>
           ) : (
             <ul className="flex flex-col divide-y divide-border-hairline">

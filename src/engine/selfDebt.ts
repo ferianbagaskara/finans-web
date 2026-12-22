@@ -21,7 +21,7 @@ export function formatRemainingMonths(remainingDays: number): string {
   return `${(remainingDays / 30).toFixed(1)} mo left`;
 }
 
-export function deriveSelfDebtStatus(
+function deriveSelfDebtStatus(
   item: SelfDebtItem,
   asOfDate: ISODate,
 ): SelfDebtStatus {
@@ -211,7 +211,7 @@ export function selectSelfDebtPreview(
 /**
  * Deterministic check for whether an item was active on evaluation date `D`.
  */
-export function isSelfDebtActiveOnDate(
+function isSelfDebtActiveOnDate(
   item: SelfDebtItem,
   date: ISODate,
 ): boolean {

@@ -4,11 +4,12 @@ import {
   Download,
   FileSpreadsheet,
   FolderOpen,
+  LogOut,
   Save,
-  Unplug,
   Upload,
   X,
 } from 'lucide-react';
+import { formatFinansFileError } from '../storage/fileSystem';
 import { useFinansStore } from '../store/useFinansStore';
 
 interface DataExportsModalProps {
@@ -24,12 +25,11 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
   const fileConnectionStatus = useFinansStore((s) => s.fileConnectionStatus);
   const fileName = useFinansStore((s) => s.fileName);
   const isDirty = useFinansStore((s) => s.isDirty);
-  const isSampleData = useFinansStore((s) => s.isSampleData);
 
   const openLocalFile = useFinansStore((s) => s.openLocalFile);
   const saveAsNewLocalFile = useFinansStore((s) => s.saveAsNewLocalFile);
   const regrantFilePermission = useFinansStore((s) => s.regrantFilePermission);
-  const disconnectLocalFile = useFinansStore((s) => s.disconnectLocalFile);
+  const closeActiveDocument = useFinansStore((s) => s.closeActiveDocument);
   const importFallbackJson = useFinansStore((s) => s.importFallbackJson);
   const exportFallbackJson = useFinansStore((s) => s.exportFallbackJson);
   const exportJsonBackup = useFinansStore((s) => s.exportJsonBackup);
@@ -46,10 +46,7 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
     if (fileConnectionStatus === 'needs_permission') {
       return `Permission needed for ${fileName}`;
     }
-    if (isSampleData) {
-      return 'Sample preview (not yet saved to a file)';
-    }
-    return isDirty ? `${fileName} · Unsaved local changes` : `${fileName} · Local browser copy`;
+    return isDirty ? `${fileName} · Unsaved local changes` : `${fileName} · Browser working copy`;
   })();
 
   const statusDotColor = (() => {
@@ -65,8 +62,8 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
     try {
       await importFallbackJson(file);
       onOpenChange(false);
-    } catch {
-      pushToast('Invalid FINANS JSON file.', 'error');
+    } catch (err) {
+      pushToast(formatFinansFileError(err), 'error');
     }
   };
 
@@ -178,19 +175,17 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
                   <span>Import JSON backup</span>
                 </button>
 
-                {fileConnectionStatus !== 'disconnected' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void disconnectLocalFile();
-                      onOpenChange(false);
-                    }}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-muted hover:bg-canvas hover:text-ink-primary"
-                  >
-                    <Unplug className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Disconnect local file</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    closeActiveDocument();
+                    onOpenChange(false);
+                  }}
+                  className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-muted hover:bg-canvas hover:text-ink-primary"
+                >
+                  <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Close / Switch file</span>
+                </button>
               </div>
             </section>
 

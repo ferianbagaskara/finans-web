@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { createSampleFinansData } from '../engine/schema';
 import type { FinansData } from '../engine/types';
 import {
   buildSelfDebtCsv,
@@ -129,21 +128,35 @@ describe('csvExport', () => {
   });
 
   it('creates proper Blob downloads for JSON backup, Snapshots CSV, and Self-Debt CSV', async () => {
-    const sample = createSampleFinansData('2026-12-22');
+    const fixture: FinansData = {
+      schemaVersion: 1,
+      meta: { revision: 1, updatedAt: '2026-12-22T09:00:00.000Z', currency: 'IDR' },
+      accounts: [{ id: 'acc-1', name: 'BCA Main', tier: 'full_liquid' }],
+      snapshots: [{ id: 's-1', accountId: 'acc-1', date: '2026-12-22', balance: 10_000_000 }],
+      selfDebtItems: [
+        {
+          id: 'sd-1',
+          name: 'Laptop',
+          purchasePrice: 12_000_000,
+          boughtDate: '2026-06-01',
+          refreshDate: '2027-06-01',
+        },
+      ],
+    };
     const calls: Array<{ filename: string; type: string; size: number }> = [];
     const trigger = (blob: Blob, filename: string) => {
       calls.push({ filename, type: blob.type, size: blob.size });
     };
 
-    const jsonRes = downloadFinansJsonBackup(sample, {
+    const jsonRes = downloadFinansJsonBackup(fixture, {
       asOfDate: '2026-12-22',
       downloadTrigger: trigger,
     });
-    const snapRes = downloadSnapshotsCsv(sample, {
+    const snapRes = downloadSnapshotsCsv(fixture, {
       asOfDate: '2026-12-22',
       downloadTrigger: trigger,
     });
-    const debtRes = downloadSelfDebtCsv(sample, {
+    const debtRes = downloadSelfDebtCsv(fixture, {
       asOfDate: '2026-12-22',
       downloadTrigger: trigger,
     });
@@ -156,5 +169,49 @@ describe('csvExport', () => {
     expect(calls[1]?.type).toContain('text/csv');
     expect(calls[2]?.type).toContain('text/csv');
     expect(calls.every((c) => c.size > 0)).toBe(true);
+  });
+
+  it('neutralizes CSV formula injection prefixes across escapeCsvCell and exports', () => {
+    expect(escapeCsvCell('=SUM(A1:A2)')).toBe("'=SUM(A1:A2)");
+    expect(escapeCsvCell('+cmd|calc')).toBe("'+cmd|calc");
+    expect(escapeCsvCell('-2+3')).toBe("'-2+3");
+    expect(escapeCsvCell('@SUM(1+1)')).toBe("'@SUM(1+1)");
+    expect(escapeCsvCell('\t=1+1')).toBe("'\t=1+1");
+    expect(escapeCsvCell('\r=1+1')).toBe('"\'\r=1+1"');
+    expect(escapeCsvCell('  =1+1')).toBe("'  =1+1");
+    expect(escapeCsvCell(-500)).toBe('-500');
+
+    const data: FinansData = {
+      schemaVersion: 1,
+      meta: { revision: 1, updatedAt: '2026-12-22T09:00:00.000Z', currency: 'IDR' },
+      accounts: [{ id: 'acc-1', name: '=HYPERLINK("https://evil.example")', tier: 'full_liquid' }],
+      snapshots: [
+        {
+          id: 's-1',
+          accountId: 'acc-1',
+          date: '2026-12-22',
+          balance: 1000,
+          note: '@mention',
+        },
+      ],
+      selfDebtItems: [
+        {
+          id: 'sd-1',
+          name: '+Laptop',
+          purchasePrice: 10_000_000,
+          boughtDate: '2026-06-01',
+          refreshDate: '2027-06-01',
+          note: '-rebate',
+        },
+      ],
+    };
+
+    const snapCsv = buildSnapshotsCsv(data);
+    expect(snapCsv).toContain('"\'=HYPERLINK(""https://evil.example"")"');
+    expect(snapCsv).toContain(",'@mention");
+
+    const debtCsv = buildSelfDebtCsv(data, '2026-12-22');
+    expect(debtCsv).toContain(",'+Laptop,");
+    expect(debtCsv).toContain(",'-rebate");
   });
 });

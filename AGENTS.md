@@ -6,16 +6,16 @@ description: Core engineering guardrails, Archetype 1 stack constraints, approve
 
 ## 1. Source of Truth & Precedence
 Before writing code, consult:
-- `PRD.md` — functional requirements, exact 4-tab scope, and domain math.
-- `DESIGN.md` — Soft Modern Consumer colors, typography, radii, and anti-slop bans.
-- `PROGRESS.md` — active phase, completed items, and next step.
-- **Precedence:** Project specs (`PRD.md`, `DESIGN.md`, `AGENTS.md`, and custom `.agents/skills/{anti-slop-ui,antigravity-orchestrator,finans-domain-math}`) override third-party community skills whenever rules conflict. Ignore Next.js/SSR/backend/locale-auto-detection guidance from external skills.
+- `docs/PRD.md` — functional requirements, exact 4-tab scope, and domain math.
+- `docs/DESIGN.md` — Soft Modern Consumer colors, typography, radii, and anti-slop bans.
+- `docs/PROGRESS.md` — active phase, completed items, and next step.
+- **Precedence:** Project specs (`docs/PRD.md`, `docs/DESIGN.md`, `AGENTS.md`, and custom `.agents/skills/{anti-slop-ui,antigravity-orchestrator,finans-domain-math}`) override third-party community skills whenever rules conflict. Ignore Next.js/SSR/backend/locale-auto-detection guidance from external skills.
 
 ## 2. Approved Third-Party Skills (MIT Only)
 Keep `.agents/skills/` lean—install only these targeted MIT-licensed community skills (review each `SKILL.md` and any bundled scripts before committing; never install full overlapping packs):
-- `vercel-labs/agent-skills` → `web-design-guidelines`: Accessibility (`aria-label`, `:focus-visible`, keyboard handling, touch targets, `prefers-reduced-motion`). Defer to `PRD.md` on locked `en-US` formatting.
+- `vercel-labs/agent-skills` → `web-design-guidelines`: Accessibility (`aria-label`, `:focus-visible`, keyboard handling, touch targets, `prefers-reduced-motion`). Defer to `docs/PRD.md` on locked `en-US` formatting.
 - `vercel-labs/agent-skills` → `vercel-react-best-practices`: Client-side React 19 re-render discipline (especially `BulkUpdateDrawer`), render-time derivation, and bundle hygiene. Ignore SSR/Next.js/RSC sections.
-- `rekryt/skill-tailwind`: Tailwind CSS v4 implementation layer (`@theme`, CSS-first config, v3-to-v4 migration traps). Defer visual tokens strictly to `DESIGN.md`.
+- `rekryt/skill-tailwind`: Tailwind CSS v4 implementation layer (`@theme`, CSS-first config, v3-to-v4 migration traps). Defer visual tokens strictly to `docs/DESIGN.md`.
 - `addyosmani/agent-skills` → `test-driven-development`: Red-green-refactor discipline for pure math (`src/engine/`) and storage/conflict guard logic (`src/storage/`).
 - `addyosmani/agent-skills` → `debugging-and-error-recovery`: Structured root-cause triage (*reproduce → localize → reduce → fix → guard*) when builds or tests fail.
 
@@ -43,4 +43,4 @@ npm run build       # vite build
 
 ## 5. Workflow Hygiene
 - Follow `.agents/skills/antigravity-orchestrator/SKILL.md` for milestone planning and clean handoffs.
-- Update `PROGRESS.md` at the end of each completed milestone and keep it under 80 lines.
+- Update `docs/PROGRESS.md` at the end of each completed milestone and keep it under 80 lines.

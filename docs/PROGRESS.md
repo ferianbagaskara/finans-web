@@ -1,10 +1,10 @@
 # FINANS — Build Progress
 
 **Repository:** `ferianbagaskara/finans-web` (`https://ferianbagaskara.github.io/finans-web/`)
-**Current Phase:** Phase 4 — Radix Drawers/Modals, Shortcuts, PWA & Release (Complete)
+**Current Phase:** Phase 6 — Pre-Release Simplification, Optimization & Security Audit (Complete)
 **Stack:** Archetype 1 (React 19 + TS + Vite 6 + Tailwind v4 + Zustand + Recharts v3 + Radix Dialog + Zod + idb-keyval + Vitest)
 **License:** MIT (commercial-safe permissive deps only)
-**Last Updated:** 2026-12-22
+**Last Updated:** 2026-12-23
 
 ## Milestones
 - [x] **Phase 1: Scaffold & Pure Math Engine**
@@ -12,7 +12,7 @@
   - [x] Initialize Vite 6 + React 19 + TS (strict) + `@tailwindcss/vite` (`base: '/finans-web/'`) + Vitest
   - [x] Install `zustand`, `zod`, `idb-keyval`, `recharts@^3`, `@radix-ui/react-dialog`, `@fontsource/plus-jakarta-sans`, `lucide-react`, `vite-plugin-pwa`
   - [x] Implement `src/engine/types.ts` & `src/engine/dates.ts` (EOM & leap-year clamping) + unit tests
-  - [x] Implement `src/engine/schema.ts` (`schemaVersion: 1` Zod schema + realistic IDR sample data generator)
+  - [x] Implement `src/engine/schema.ts` (`schemaVersion: 1` Zod schema + `createEmptyFinanceData()` factory)
   - [x] Implement `src/engine/wealth.ts` (tier totals, carryover, MoM `%`, 30-day maturity highlight) + unit tests
   - [x] Implement `src/engine/selfDebt.ts` (unrounded daily/monthly burn sum, remaining months, `paid_off` / `closed_early`, Insights burn & active-item count trends) + unit tests
 - [x] **Phase 2: Client-Side File Lifecycle & Store**
@@ -33,8 +33,23 @@
   - [x] Build Account CRUD, inline snapshot editor, Self-Debt CRUD (`closed_early` & reopen), and `DataExportsModal` on `@radix-ui/react-dialog` (2-step 5s delete confirm)
   - [x] Wire global keyboard shortcuts (`1`–`4`, `U`, `N`, `Shift+H`, `Esc`) without hijacking text inputs
   - [x] Configure `vite-plugin-pwa` (`start_url`/`scope`: `/finans-web/`), strict `<meta>` CSP (`connect-src 'none'`), and verify `.github/workflows/deploy.yml`
+- [x] **Phase 5: Document-First Connection Gate & Empty States**
+  - [x] Removed in-app sample-data preview/loader; added `createEmptyFinanceData()` factory in `src/engine/schema.ts` (test fixtures strictly in `*.test.ts`)
+  - [x] Persisted file-handle metadata, drag-and-drop handle/file extraction, and user-facing Zod/JSON error formatting in `src/storage/fileSystem.ts`
+  - [x] Refactored `src/store/useFinansStore.ts` to gate startup on `isDocumentOpen` with `recentFile`, `continueWithRecentFile()`, `openDroppedFile()`, `createNewFile()`, and `closeActiveDocument()`
+  - [x] Rebuilt `src/components/ConnectionGate.tsx` (minimal `[Logo] FINANS` header, conditional `Recent` reconnect panel, two-column dropzone + create grid, single Marigold CTA rule, strict lock footer)
+  - [x] Added calm empty states across Overview, Wealth, Self-Debt, and Insights charts (plus 1-month single-dot handling and `Close / Switch file` in `DataExportsModal`)
+  - [x] Added dynamic `createExampleFinanceData()` (`src/engine/exampleData.ts` + tests) with client-side test-drive JSON download link and `FINANS · Easy Finance · MIT License` footer in `ConnectionGate.tsx`
+  - [x] Updated `docs/PRD.md` Section 4 and unit tests across engine, storage, and store
+- [x] **Phase 6: Pre-Release Simplification, Optimization & Security Audit**
+  - [x] Moved `PRD.md`, `DESIGN.md`, and `PROGRESS.md` into `docs/` and updated references in `AGENTS.md`, `README.md`, and `.agents/`
+  - [x] Pruned unused internal exports across `src/engine/` and `src/storage/`
+  - [x] Lazy-loaded workspace shell, 4 tabs, and Radix drawers/modals in `src/App.tsx`; split vendor chunks via `manualChunks` in `vite.config.ts` (entry `61.27 kB`, zero `> 500 kB` warnings)
+  - [x] Generated raster PWA PNG icons (`pwa-192x192.png`, `pwa-512x512.png`, `pwa-maskable-512x512.png`, `apple-touch-icon.png`) and wired into `index.html` & `vite.config.ts`
+  - [x] Upgraded `zod` to `^4.6.7` (`npm audit --omit=dev`: 0 vulnerabilities), added 10 MB file-size cap + prototype-pollution stripping + numeric bounds in `schema.ts`, hardened CSP, and added CSV formula-injection protection + tests
 
 ## Verification Snapshot
 - `npm run typecheck`: pass (`tsc --noEmit`, 0 errors)
-- `npm test`: pass (12 test files, 56 tests passed)
-- `npm run build`: pass (`vite build`, 35 PWA precache entries, 24 font files precached)
+- `npm test`: pass (13 test files, 73 tests passed)
+- `npm run build`: pass (`vite build`, 58 PWA precache entries, 1296.21 KiB, entry `index.js` `61.27 kB` / `18.47 kB` gzip)
+- `npm audit --omit=dev`: 0 vulnerabilities

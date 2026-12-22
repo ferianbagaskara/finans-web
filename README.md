@@ -1,41 +1,53 @@
-# FINANS
+# FINANS — Easy Finance
 
-**FINANS** is a 100% client-side, zero-backend, zero-telemetry web application for tracking personal wealth across three liquidity tiers alongside cash-purchase "self-debt" daily payoff tracking in Indonesian Rupiah (IDR).
+FINANS is a private personal finance tracker for your wealth and cash-purchase self-debt. It runs right in your browser and keeps everything in a single `finance-data.json` file on your own device.
 
-- **Live App (GitHub Pages):** `https://ferianbagaskara.github.io/finans-web/`
-- **Privacy First:** Zero backend, zero cloud database, zero analytics, and strict `connect-src 'none'` CSP. Your data stays in a single portable `finance-data.json` file that you own.
-- **License:** [MIT](./LICENSE) (free for personal and commercial use).
+**Live app:** [https://ferianbagaskara.github.io/finans-web/](https://ferianbagaskara.github.io/finans-web/)
 
-## Core Features
-- **Overview (`1`):** Total wealth KPI, single-line Total wealth progression, top-3 accounts per liquidity tier, and top-3 active self-debt items by monthly burn (with remaining months).
-- **Wealth (`2`):** Strictly wealth-only view with 4 KPI cards, bright high-contrast `Liquidity allocation` bar, and per-tier tables with last-updated dates and 30-day maturity highlights.
-- **Self-Debt (`3`):** Daily automatic payoff ledger with Remaining Self-Debt, Active Purchase Value, Monthly Burn, and Daily Burn KPIs, status filters (`Active debt`, `Paid off`, `Closed early`), and a 7-column full-amount table.
-- **Insights (`4`):** `6M` / `1Y` / `ALL` wealth journey (4-line), standalone monthly wealth growth bars, plus separate `Monthly burn trend` and `Active self-debt items` charts.
-- **Local-First File Storage:** Direct local file read/write via the File System Access API on desktop Chromium (with jitter-free sync conflict guard) and `IndexedDB` + JSON import/export fallback for Safari, Firefox, tablets, and mobile.
+## What You Can Track
 
-## Tech Stack (Archetype 1)
-- React 19 + TypeScript (strict) + Vite 6
-- Tailwind CSS v4 (`@tailwindcss/vite` + `@theme`)
-- Zustand + Zod + `idb-keyval`
-- Recharts v3 + `@radix-ui/react-dialog`
-- `@fontsource/plus-jakarta-sans` + `lucide-react`
-- `vite-plugin-pwa` + Vitest
+- **Overview:** Your total wealth, monthly change, top accounts, and top active self-debt items at a glance.
+- **Wealth:** All your money grouped into 3 buckets — **Full Liquid** (cash and bank accounts), **Semi-Liquid** (easy-to-sell investments), and **Non-Liquid** (deposits and locked assets, with maturity reminders).
+- **Self-Debt:** Track cash purchases that count down automatically every day until paid off, showing your daily and monthly burn and remaining months.
+- **Insights:** Simple charts for your wealth progress, monthly growth, monthly burn trend, and active self-debt count over `6M`, `1Y`, or `ALL`.
 
-## Development
+## How to Use
+
+### 1. Try it first
+1. Open [https://ferianbagaskara.github.io/finans-web/](https://ferianbagaskara.github.io/finans-web/).
+2. Click **Download example data to test-drive**.
+3. Drag and drop `example-finance-data.json` onto the page to explore with sample numbers.
+
+### 2. Start with your own data (Desktop Chrome, Edge, or Brave)
+1. Click **Create new file** and choose where to save `finance-data.json` on your computer.
+2. Every change saves straight to that file automatically.
+3. Next time you visit, click **Continue with this file** to pick up where you left off.
+
+### 3. Use on Phone, Tablet, Safari, or Firefox
+1. Create a new file or open an existing `finance-data.json` to work locally in your browser.
+2. When you want to back up or switch devices, export an updated `finance-data.json` from the file menu.
+
+### Quick Tips
+- **Hide amounts:** Press `Shift + H` on desktop (or use the eye button) to blur all numbers when someone is nearby.
+- **Fast balance updates:** Press `U` on desktop to update all your account balances in one step.
+- **Sync across devices:** Save your `finance-data.json` inside your own synced folder, such as Google Drive, OneDrive, iCloud, or Syncthing.
+
+## Privacy & Your Data
+
+FINANS has no server, no login, and no tracking. It works offline and never sends your file over the internet.
+
+Your numbers stay inside your own `finance-data.json` file, which you can back up, move, or open anytime. You can also export your accounts and self-debt records to CSV files whenever you want.
+
+## Run Locally
+
+If you want to run FINANS on your own computer:
+
 ```bash
 npm install
 npm run dev
-```
-
-## Verification
-```bash
-npm run typecheck
-npm test
 npm run build
 ```
 
-## Project Documentation
-- `PRD.md` — Product requirements, menu layouts, and domain math rules
-- `DESIGN.md` — Soft Modern Consumer anti-slop visual system and color tokens
-- `AGENTS.md` — Engineering invariants and coding agent guardrails
-- `PROGRESS.md` — Milestone tracker
+## License
+
+[MIT](./LICENSE)

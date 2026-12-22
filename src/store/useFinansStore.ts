@@ -1,6 +1,6 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 import { todayISODate } from '../engine/dates';
-import { createSampleFinansData, parseFinansData } from '../engine/schema';
+import { createEmptyFinanceData, parseFinansData } from '../engine/schema';
 import { closeSelfDebtEarly, reopenSelfDebtItem } from '../engine/selfDebt';
 import type {
   Account,
@@ -41,12 +41,16 @@ import {
   DEFAULT_FINANS_FILENAME,
   inspectPersistedHandleState,
   isFileSystemAccessSupported,
+  loadPersistedFileHandleMeta,
+  openDroppedFileHandle,
   pickExistingFinansFile,
   pickSaveFinansFile,
   readFinansDataFromHandle,
   readFinansDataIfPermitted,
   requestFileHandlePermission,
+  savePersistedFileHandleMeta,
   writeFinansDataWithConflictGuard,
+  type DroppedJsonInput,
   type FileHandleLike,
   type FilePickerHost,
 } from '../storage/fileSystem';
@@ -55,7 +59,15 @@ import { getDefaultKvStore, type KeyValueStore } from '../storage/kv';
 export type FinansTab = 'overview' | 'wealth' | 'self_debt' | 'insights';
 export type StorageMode = 'file_system' | 'fallback';
 export type FileConnectionStatus = 'disconnected' | 'needs_permission' | 'connected';
+export type RecentFileSource = 'file_handle' | 'fallback_copy';
 export type ToastKind = 'success' | 'info' | 'warning' | 'error';
+
+export interface RecentFileSummary {
+  source: RecentFileSource;
+  fileName: string;
+  lastOpenedAt: string | null;
+  isDirty: boolean;
+}
 
 export interface ToastItem {
   id: string;
@@ -141,7 +153,8 @@ export interface FinansStoreDeps {
 export interface FinansStoreState {
   // Persisted domain data
   data: FinansData;
-  isSampleData: boolean;
+  isDocumentOpen: boolean;
+  recentFile: RecentFileSummary | null;
 
   // Storage adapter state
   storageMode: StorageMode;
@@ -174,9 +187,13 @@ export interface FinansStoreState {
 
   // Storage & conflict actions
   hydrateStorage: () => Promise<void>;
+  continueWithRecentFile: () => Promise<boolean>;
   openLocalFile: () => Promise<boolean>;
+  openDroppedFile: (input: DroppedJsonInput) => Promise<boolean>;
+  createNewFile: (suggestedName?: string) => Promise<boolean>;
   saveAsNewLocalFile: (suggestedName?: string) => Promise<boolean>;
   regrantFilePermission: () => Promise<boolean>;
+  closeActiveDocument: () => void;
   disconnectLocalFile: () => Promise<void>;
   importFallbackJson: (input: string | Pick<File, 'text' | 'name'>) => Promise<void>;
   exportFallbackJson: (filename?: string) => Promise<{ blob: Blob; filename: string }>;
@@ -265,7 +282,7 @@ export function createFinansStore(
     return run;
   }
 
-  const initialData = createSampleFinansData(resolveToday());
+  const initialData = createEmptyFinanceData(resolveNowIso());
 
   return create<FinansStoreState>((set, get) => {
     async function commitMutation<T>(
@@ -296,7 +313,6 @@ export function createFinansStore(
             });
             set({
               data: writeResult.data,
-              isSampleData: false,
               lastSyncedMeta: toMetaSnapshot(writeResult.data),
               isDirty: false,
               isSaving: false,
@@ -310,7 +326,6 @@ export function createFinansStore(
             if (err instanceof SyncConflictError) {
               set({
                 data: stampedData,
-                isSampleData: false,
                 isDirty: true,
                 conflict: {
                   reason: err.reason,
@@ -338,16 +353,22 @@ export function createFinansStore(
         }
 
         // Fallback mode or disconnected local mode: keep working copy in IndexedDB
+        const savedAt = resolveNowIso();
         set({
           data: stampedData,
-          isSampleData: false,
           isDirty: true,
           isSaving: false,
+          recentFile: {
+            source: 'fallback_copy',
+            fileName: state.fileName,
+            lastOpenedAt: savedAt,
+            isDirty: true,
+          },
         });
         await markFallbackDirty(stampedData, {
           fileName: state.fileName,
           lastExportedMeta: state.lastSyncedMeta,
-          nowIso: resolveNowIso(),
+          nowIso: savedAt,
           kv: resolveKv(),
         });
         return result;
@@ -356,7 +377,8 @@ export function createFinansStore(
 
     return {
       data: initialData,
-      isSampleData: true,
+      isDocumentOpen: false,
+      recentFile: null,
 
       storageMode: resolveStorageMode(),
       fileConnectionStatus: 'disconnected',
@@ -406,41 +428,28 @@ export function createFinansStore(
 
         if (mode === 'file_system') {
           const inspection = await inspectPersistedHandleState(kv);
-          if (inspection.status === 'ready') {
-            try {
-              const readResult = await readFinansDataFromHandle(inspection.handle);
-              set({
-                storageMode: 'file_system',
-                fileConnectionStatus: 'connected',
-                fileHandle: inspection.handle,
-                fileName: readResult.fileName,
-                data: readResult.data,
-                isSampleData: false,
-                lastSyncedMeta: toMetaSnapshot(readResult.data),
-                isDirty: false,
-                conflict: null,
-                newerDiskFile: null,
-                isHydrated: true,
-              });
-              return;
-            } catch {
-              // Fall through to checking fallback copy below if file cannot be read
-            }
-          } else if (inspection.status === 'needs_permission') {
-            const fallback = await loadFallbackWorkingCopy(kv).catch(() => null);
+          if (inspection.status === 'ready' || inspection.status === 'needs_permission') {
+            const handleMeta = await loadPersistedFileHandleMeta(kv).catch(() => null);
+            const resolvedName =
+              inspection.handle.name || handleMeta?.fileName || DEFAULT_FINANS_FILENAME;
             set({
               storageMode: 'file_system',
-              fileConnectionStatus: 'needs_permission',
+              fileConnectionStatus:
+                inspection.status === 'ready' ? 'connected' : 'needs_permission',
               fileHandle: inspection.handle,
-              fileName: inspection.handle.name || DEFAULT_FINANS_FILENAME,
-              ...(fallback
-                ? {
-                    data: fallback.data,
-                    isSampleData: false,
-                    isDirty: fallback.isDirty,
-                    lastSyncedMeta: fallback.lastExportedMeta,
-                  }
-                : {}),
+              fileName: resolvedName,
+              data: createEmptyFinanceData(resolveNowIso()),
+              lastSyncedMeta: null,
+              isDirty: false,
+              conflict: null,
+              newerDiskFile: null,
+              recentFile: {
+                source: 'file_handle',
+                fileName: resolvedName,
+                lastOpenedAt: handleMeta?.lastOpenedAt ?? null,
+                isDirty: false,
+              },
+              isDocumentOpen: false,
               isHydrated: true,
             });
             return;
@@ -455,11 +464,17 @@ export function createFinansStore(
             fileHandle: null,
             fileName: fallback.fileName,
             data: fallback.data,
-            isSampleData: false,
             lastSyncedMeta: fallback.lastExportedMeta,
             isDirty: fallback.isDirty,
             conflict: null,
             newerDiskFile: null,
+            recentFile: {
+              source: 'fallback_copy',
+              fileName: fallback.fileName,
+              lastOpenedAt: fallback.lastSavedAt,
+              isDirty: fallback.isDirty,
+            },
+            isDocumentOpen: false,
             isHydrated: true,
           });
           return;
@@ -470,71 +485,250 @@ export function createFinansStore(
           fileConnectionStatus: 'disconnected',
           fileHandle: null,
           fileName: DEFAULT_FINANS_FILENAME,
-          data: createSampleFinansData(resolveToday()),
-          isSampleData: true,
+          data: createEmptyFinanceData(resolveNowIso()),
           lastSyncedMeta: null,
           isDirty: false,
           conflict: null,
           newerDiskFile: null,
+          recentFile: null,
+          isDocumentOpen: false,
           isHydrated: true,
         });
       },
 
+      continueWithRecentFile: async () => {
+        const recent = get().recentFile;
+        if (!recent) {
+          return false;
+        }
+
+        if (recent.source === 'file_handle') {
+          return get().regrantFilePermission();
+        }
+
+        const fallback = await loadFallbackWorkingCopy(resolveKv());
+        if (!fallback) {
+          set({ recentFile: null });
+          throw new Error('Saved browser working copy was not found.');
+        }
+
+        set({
+          fileConnectionStatus: 'disconnected',
+          fileHandle: null,
+          fileName: fallback.fileName,
+          data: fallback.data,
+          lastSyncedMeta: fallback.lastExportedMeta,
+          isDirty: fallback.isDirty,
+          conflict: null,
+          newerDiskFile: null,
+          recentFile: {
+            source: 'fallback_copy',
+            fileName: fallback.fileName,
+            lastOpenedAt: fallback.lastSavedAt,
+            isDirty: fallback.isDirty,
+          },
+          isDocumentOpen: true,
+          activeTab: 'overview',
+        });
+        get().pushToast(`Opened ${fallback.fileName}`, 'success');
+        return true;
+      },
+
       openLocalFile: async () => {
+        const kv = resolveKv();
         const picked = await pickExistingFinansFile({
           host: deps.host,
-          kv: resolveKv(),
+          kv,
         });
         if (!picked) {
           return false;
         }
 
-        await clearFallbackWorkingCopy(resolveKv()).catch(() => {});
+        const nowIso = resolveNowIso();
+        await savePersistedFileHandleMeta(
+          { fileName: picked.fileName, lastOpenedAt: nowIso },
+          kv,
+        );
+        await clearFallbackWorkingCopy(kv).catch(() => {});
         set({
           storageMode: 'file_system',
           fileConnectionStatus: 'connected',
           fileHandle: picked.handle,
           fileName: picked.fileName,
           data: picked.data,
-          isSampleData: false,
           lastSyncedMeta: toMetaSnapshot(picked.data),
           isDirty: false,
           conflict: null,
           newerDiskFile: null,
+          recentFile: {
+            source: 'file_handle',
+            fileName: picked.fileName,
+            lastOpenedAt: nowIso,
+            isDirty: false,
+          },
+          isDocumentOpen: true,
+          activeTab: 'overview',
         });
         get().pushToast(`Connected ${picked.fileName}`, 'success');
         return true;
       },
 
+      openDroppedFile: async (input) => {
+        const kv = resolveKv();
+        const nowIso = resolveNowIso();
+
+        if (input.kind === 'handle') {
+          const result = await openDroppedFileHandle(input.handle, { kv, nowIso });
+          if (result.mode === 'file_system') {
+            await clearFallbackWorkingCopy(kv).catch(() => {});
+            set({
+              storageMode: 'file_system',
+              fileConnectionStatus: 'connected',
+              fileHandle: result.handle,
+              fileName: result.fileName,
+              data: result.data,
+              lastSyncedMeta: toMetaSnapshot(result.data),
+              isDirty: false,
+              conflict: null,
+              newerDiskFile: null,
+              recentFile: {
+                source: 'file_handle',
+                fileName: result.fileName,
+                lastOpenedAt: nowIso,
+                isDirty: false,
+              },
+              isDocumentOpen: true,
+              activeTab: 'overview',
+            });
+            get().pushToast(`Connected ${result.fileName}`, 'success');
+            return true;
+          }
+
+          await get().importFallbackJson(result.file);
+          return true;
+        }
+
+        await get().importFallbackJson(input.file);
+        return true;
+      },
+
+      createNewFile: async (suggestedName = DEFAULT_FINANS_FILENAME) => {
+        const kv = resolveKv();
+        const nowIso = resolveNowIso();
+        const emptyData = createEmptyFinanceData(nowIso);
+
+        if (get().storageMode === 'file_system') {
+          const picked = await pickSaveFinansFile(emptyData, {
+            host: deps.host,
+            kv,
+            suggestedName,
+          });
+          if (!picked) {
+            return false;
+          }
+
+          await savePersistedFileHandleMeta(
+            { fileName: picked.fileName, lastOpenedAt: nowIso },
+            kv,
+          );
+          await clearFallbackWorkingCopy(kv).catch(() => {});
+          set({
+            storageMode: 'file_system',
+            fileConnectionStatus: 'connected',
+            fileHandle: picked.handle,
+            fileName: picked.fileName,
+            data: picked.data,
+            lastSyncedMeta: toMetaSnapshot(picked.data),
+            isDirty: false,
+            conflict: null,
+            newerDiskFile: null,
+            recentFile: {
+              source: 'file_handle',
+              fileName: picked.fileName,
+              lastOpenedAt: nowIso,
+              isDirty: false,
+            },
+            isDocumentOpen: true,
+            activeTab: 'overview',
+          });
+          get().pushToast(`Created ${picked.fileName}`, 'success');
+          return true;
+        }
+
+        await clearPersistedFileHandle(kv).catch(() => {});
+        const workingCopy = await markFallbackDirty(emptyData, {
+          fileName: suggestedName,
+          lastExportedMeta: null,
+          nowIso,
+          kv,
+        });
+        set({
+          fileConnectionStatus: 'disconnected',
+          fileHandle: null,
+          fileName: workingCopy.fileName,
+          data: workingCopy.data,
+          lastSyncedMeta: null,
+          isDirty: true,
+          conflict: null,
+          newerDiskFile: null,
+          recentFile: {
+            source: 'fallback_copy',
+            fileName: workingCopy.fileName,
+            lastOpenedAt: workingCopy.lastSavedAt,
+            isDirty: true,
+          },
+          isDocumentOpen: true,
+          activeTab: 'overview',
+        });
+        get().pushToast(
+          `Created ${workingCopy.fileName}. Export to save a local copy.`,
+          'info',
+        );
+        return true;
+      },
+
       saveAsNewLocalFile: async (suggestedName = DEFAULT_FINANS_FILENAME) => {
+        const kv = resolveKv();
         const currentData = parseFinansData(get().data);
         const picked = await pickSaveFinansFile(currentData, {
           host: deps.host,
-          kv: resolveKv(),
+          kv,
           suggestedName,
         });
         if (!picked) {
           return false;
         }
 
-        await clearFallbackWorkingCopy(resolveKv()).catch(() => {});
+        const nowIso = resolveNowIso();
+        await savePersistedFileHandleMeta(
+          { fileName: picked.fileName, lastOpenedAt: nowIso },
+          kv,
+        );
+        await clearFallbackWorkingCopy(kv).catch(() => {});
         set({
           storageMode: 'file_system',
           fileConnectionStatus: 'connected',
           fileHandle: picked.handle,
           fileName: picked.fileName,
           data: picked.data,
-          isSampleData: false,
           lastSyncedMeta: toMetaSnapshot(picked.data),
           isDirty: false,
           conflict: null,
           newerDiskFile: null,
+          recentFile: {
+            source: 'file_handle',
+            fileName: picked.fileName,
+            lastOpenedAt: nowIso,
+            isDirty: false,
+          },
+          isDocumentOpen: true,
         });
         get().pushToast(`Saved to ${picked.fileName}`, 'success');
         return true;
       },
 
       regrantFilePermission: async () => {
+        const kv = resolveKv();
         const handle = get().fileHandle;
         if (!handle) {
           return false;
@@ -547,37 +741,84 @@ export function createFinansStore(
         }
 
         const readResult = await readFinansDataFromHandle(handle);
-        await clearFallbackWorkingCopy(resolveKv()).catch(() => {});
+        const nowIso = resolveNowIso();
+        await savePersistedFileHandleMeta(
+          { fileName: readResult.fileName, lastOpenedAt: nowIso },
+          kv,
+        );
+        await clearFallbackWorkingCopy(kv).catch(() => {});
         set({
           storageMode: 'file_system',
           fileConnectionStatus: 'connected',
           fileName: readResult.fileName,
           data: readResult.data,
-          isSampleData: false,
           lastSyncedMeta: toMetaSnapshot(readResult.data),
           isDirty: false,
           conflict: null,
           newerDiskFile: null,
+          recentFile: {
+            source: 'file_handle',
+            fileName: readResult.fileName,
+            lastOpenedAt: nowIso,
+            isDirty: false,
+          },
+          isDocumentOpen: true,
+          activeTab: 'overview',
         });
         get().pushToast(`Reconnected ${readResult.fileName}`, 'success');
         return true;
       },
 
+      closeActiveDocument: () => {
+        const state = get();
+        const nextRecent: RecentFileSummary = state.fileHandle
+          ? {
+              source: 'file_handle',
+              fileName: state.fileName,
+              lastOpenedAt: state.recentFile?.lastOpenedAt ?? null,
+              isDirty: false,
+            }
+          : {
+              source: 'fallback_copy',
+              fileName: state.fileName,
+              lastOpenedAt: state.recentFile?.lastOpenedAt ?? state.data.meta.updatedAt,
+              isDirty: state.isDirty,
+            };
+
+        set({
+          isDocumentOpen: false,
+          conflict: null,
+          newerDiskFile: null,
+          recentFile: nextRecent,
+        });
+      },
+
       disconnectLocalFile: async () => {
-        await clearPersistedFileHandle(resolveKv());
-        const current = get();
+        const kv = resolveKv();
+        await clearPersistedFileHandle(kv);
+        const fallback = await loadFallbackWorkingCopy(kv).catch(() => null);
         set({
           fileConnectionStatus: 'disconnected',
           fileHandle: null,
           conflict: null,
           newerDiskFile: null,
-          isDirty: current.isDirty,
+          isDocumentOpen: false,
+          recentFile: fallback
+            ? {
+                source: 'fallback_copy',
+                fileName: fallback.fileName,
+                lastOpenedAt: fallback.lastSavedAt,
+                isDirty: fallback.isDirty,
+              }
+            : null,
+          isDirty: fallback ? fallback.isDirty : false,
         });
         get().pushToast('Disconnected local file.', 'info');
       },
 
       importFallbackJson: async (input) => {
         const kv = resolveKv();
+        await clearPersistedFileHandle(kv).catch(() => {});
         const workingCopy =
           typeof input === 'string'
             ? await importFinansJsonText(input, {
@@ -591,13 +832,22 @@ export function createFinansStore(
               });
 
         set({
+          fileConnectionStatus: 'disconnected',
+          fileHandle: null,
           data: workingCopy.data,
-          isSampleData: false,
           fileName: workingCopy.fileName,
           lastSyncedMeta: workingCopy.lastExportedMeta,
           isDirty: false,
           conflict: null,
           newerDiskFile: null,
+          recentFile: {
+            source: 'fallback_copy',
+            fileName: workingCopy.fileName,
+            lastOpenedAt: workingCopy.lastSavedAt,
+            isDirty: false,
+          },
+          isDocumentOpen: true,
+          activeTab: 'overview',
         });
         get().pushToast(`Imported ${workingCopy.fileName}`, 'success');
       },
@@ -616,6 +866,12 @@ export function createFinansStore(
           lastSyncedMeta: exported.workingCopy.lastExportedMeta,
           isDirty: false,
           conflict: null,
+          recentFile: {
+            source: 'fallback_copy',
+            fileName: exported.fileName,
+            lastOpenedAt: exported.workingCopy.lastSavedAt,
+            isDirty: false,
+          },
         });
         get().pushToast(`Exported ${exported.fileName}`, 'success');
         return { blob: exported.blob, filename: exported.fileName };
@@ -624,6 +880,7 @@ export function createFinansStore(
       checkDiskOnWindowFocus: async () => {
         const state = get();
         if (
+          !state.isDocumentOpen ||
           state.storageMode !== 'file_system' ||
           state.fileConnectionStatus !== 'connected' ||
           !state.fileHandle ||
@@ -670,7 +927,6 @@ export function createFinansStore(
         await clearFallbackWorkingCopy(resolveKv()).catch(() => {});
         set({
           data: readResult.data,
-          isSampleData: false,
           fileName: readResult.fileName,
           lastSyncedMeta: toMetaSnapshot(readResult.data),
           isDirty: false,
@@ -711,7 +967,6 @@ export function createFinansStore(
             await clearFallbackWorkingCopy(resolveKv()).catch(() => {});
             set({
               data: writeResult.data,
-              isSampleData: false,
               lastSyncedMeta: toMetaSnapshot(writeResult.data),
               isDirty: false,
               isSaving: false,

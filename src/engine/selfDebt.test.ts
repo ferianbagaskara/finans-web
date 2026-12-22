@@ -161,4 +161,27 @@ describe('selfDebt', () => {
       { month: '2026-12', asOfDate: '2026-12-22', monthlyBurn: 300_000, activeItemCount: 1 },
     ]);
   });
+
+  it('handles empty self-debt datasets with zero NaN errors', () => {
+    const views = evaluateSelfDebtItems([], '2026-12-22');
+    expect(views).toEqual([]);
+
+    const totals = computeSelfDebtTotals(views);
+    expect(totals).toEqual({
+      activeCount: 0,
+      paidOffCount: 0,
+      closedEarlyCount: 0,
+      remainingSelfDebt: 0,
+      activePurchaseValue: 0,
+      rawDailyBurnTotal: 0,
+      rawMonthlyBurnTotal: 0,
+      dailyBurn: 0,
+      monthlyBurn: 0,
+    });
+    expect(Number.isNaN(totals.dailyBurn)).toBe(false);
+    expect(Number.isNaN(totals.monthlyBurn)).toBe(false);
+
+    expect(selectSelfDebtPreview(views, 3)).toEqual({ topItems: [], hiddenCount: 0 });
+    expect(computeSelfDebtHistory([], '2026-12-22', '6M')).toEqual([]);
+  });
 });

@@ -310,9 +310,12 @@ export const InsightsPage: React.FC = () => {
             ))}
           </div>
 
-          {wealthSeries.length === 0 ? (
-            <div className="mt-4 flex h-[240px] items-center justify-center rounded-xl border border-dashed border-border-hairline text-[13px] text-ink-muted">
-              No wealth history yet.
+          {snapshots.length === 0 || wealthSeries.length === 0 ? (
+            <div className="mt-4 flex h-[260px] flex-col items-center justify-center rounded-xl border border-dashed border-border-hairline px-6 text-center md:h-[280px]">
+              <p className="text-[13px] font-medium text-ink-primary">No wealth history yet</p>
+              <p className="mt-1 max-w-[280px] text-[12px] text-ink-muted">
+                Record account snapshots to see total and tier trends over time.
+              </p>
             </div>
           ) : (
             <div className="mt-4 h-[260px] w-full md:h-[280px]">
@@ -346,7 +349,7 @@ export const InsightsPage: React.FC = () => {
                     dataKey="total"
                     stroke="#1F2937"
                     strokeWidth={2}
-                    dot={false}
+                    dot={wealthSeries.length === 1 ? { r: 3.5, fill: '#1F2937', strokeWidth: 0 } : false}
                     activeDot={{ r: 4, fill: '#1F2937', stroke: '#FFFFFF', strokeWidth: 2 }}
                   />
                   <Line
@@ -354,7 +357,11 @@ export const InsightsPage: React.FC = () => {
                     dataKey="full_liquid"
                     stroke={TIER_META.full_liquid.line}
                     strokeWidth={2}
-                    dot={false}
+                    dot={
+                      wealthSeries.length === 1
+                        ? { r: 3.5, fill: TIER_META.full_liquid.line, strokeWidth: 0 }
+                        : false
+                    }
                     activeDot={{
                       r: 3.5,
                       fill: TIER_META.full_liquid.line,
@@ -367,7 +374,11 @@ export const InsightsPage: React.FC = () => {
                     dataKey="semi_liquid"
                     stroke={TIER_META.semi_liquid.line}
                     strokeWidth={2}
-                    dot={false}
+                    dot={
+                      wealthSeries.length === 1
+                        ? { r: 3.5, fill: TIER_META.semi_liquid.line, strokeWidth: 0 }
+                        : false
+                    }
                     activeDot={{
                       r: 3.5,
                       fill: TIER_META.semi_liquid.line,
@@ -380,7 +391,11 @@ export const InsightsPage: React.FC = () => {
                     dataKey="non_liquid"
                     stroke={TIER_META.non_liquid.line}
                     strokeWidth={2}
-                    dot={false}
+                    dot={
+                      wealthSeries.length === 1
+                        ? { r: 3.5, fill: TIER_META.non_liquid.line, strokeWidth: 0 }
+                        : false
+                    }
                     activeDot={{
                       r: 3.5,
                       fill: TIER_META.non_liquid.line,
@@ -405,8 +420,11 @@ export const InsightsPage: React.FC = () => {
           </div>
 
           {growthBars.length === 0 ? (
-            <div className="mt-4 flex h-[240px] items-center justify-center rounded-xl border border-dashed border-border-hairline text-[13px] text-ink-muted">
-              Need at least 2 months of snapshots to compare growth.
+            <div className="mt-7 flex h-[260px] flex-col items-center justify-center rounded-xl border border-dashed border-border-hairline px-6 text-center md:h-[280px]">
+              <p className="text-[13px] font-medium text-ink-primary">Not enough data yet</p>
+              <p className="mt-1 max-w-[280px] text-[12px] text-ink-muted">
+                Need at least 2 months of snapshots to compare monthly growth.
+              </p>
             </div>
           ) : (
             <div className="mt-7 h-[260px] w-full md:h-[280px]">
@@ -463,9 +481,12 @@ export const InsightsPage: React.FC = () => {
             </p>
           </div>
 
-          {debtHistory.length === 0 ? (
-            <div className="mt-4 flex h-[220px] items-center justify-center rounded-xl border border-dashed border-border-hairline text-[13px] text-ink-muted">
-              No self-debt history yet.
+          {selfDebtItems.length === 0 || debtHistory.length === 0 ? (
+            <div className="mt-4 flex h-[240px] flex-col items-center justify-center rounded-xl border border-dashed border-border-hairline px-6 text-center md:h-[260px]">
+              <p className="text-[13px] font-medium text-ink-primary">No self-debt history yet</p>
+              <p className="mt-1 max-w-[280px] text-[12px] text-ink-muted">
+                Add a purchase in Self-Debt to track your monthly burn trend.
+              </p>
             </div>
           ) : (
             <div className="mt-4 h-[240px] w-full md:h-[260px]">
@@ -499,7 +520,7 @@ export const InsightsPage: React.FC = () => {
                     dataKey="monthlyBurn"
                     stroke="#8B5A2B"
                     strokeWidth={2}
-                    dot={false}
+                    dot={debtHistory.length === 1 ? { r: 3.5, fill: '#8B5A2B', strokeWidth: 0 } : false}
                     activeDot={{ r: 4, fill: '#8B5A2B', stroke: '#FFFFFF', strokeWidth: 2 }}
                   />
                 </LineChart>
@@ -518,9 +539,12 @@ export const InsightsPage: React.FC = () => {
             </p>
           </div>
 
-          {debtHistory.length === 0 ? (
-            <div className="mt-4 flex h-[220px] items-center justify-center rounded-xl border border-dashed border-border-hairline text-[13px] text-ink-muted">
-              No self-debt history yet.
+          {selfDebtItems.length === 0 || debtHistory.length === 0 ? (
+            <div className="mt-4 flex h-[240px] flex-col items-center justify-center rounded-xl border border-dashed border-border-hairline px-6 text-center md:h-[260px]">
+              <p className="text-[13px] font-medium text-ink-primary">No active items tracked yet</p>
+              <p className="mt-1 max-w-[280px] text-[12px] text-ink-muted">
+                Active purchase counts appear here once you add self-debt items.
+              </p>
             </div>
           ) : (
             <div className="mt-4 h-[240px] w-full md:h-[260px]">

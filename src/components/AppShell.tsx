@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import {
   ChevronDown,
   Clock,
@@ -9,15 +9,11 @@ import {
   TrendingUp,
   Wallet,
 } from 'lucide-react';
-import { registerWindowFocusCheck } from '../storage/conflictGuard';
-import { registerBeforeUnloadGuard } from '../storage/fallback';
 import { useFinansStore, type FinansTab } from '../store/useFinansStore';
 import { ConflictBanner } from './ConflictBanner';
-import { ConnectionGate } from './ConnectionGate';
 import { DataExportsModal } from './DataExportsModal';
 import { FocusRefreshBanner } from './FocusRefreshBanner';
 import { FinansLogo } from './Logo';
-import { ToastContainer } from './ToastContainer';
 
 interface NavItem {
   id: FinansTab;
@@ -55,26 +51,10 @@ export const AppShell: React.FC<AppShellProps> = ({
   const fileConnectionStatus = useFinansStore((s) => s.fileConnectionStatus);
   const fileName = useFinansStore((s) => s.fileName);
   const isDirty = useFinansStore((s) => s.isDirty);
-  const isSampleData = useFinansStore((s) => s.isSampleData);
-
-  const hydrateStorage = useFinansStore((s) => s.hydrateStorage);
-  const checkDiskOnWindowFocus = useFinansStore((s) => s.checkDiskOnWindowFocus);
 
   const [internalFileMenuOpen, setInternalFileMenuOpen] = useState(false);
   const fileMenuOpen = dataExportsOpen ?? internalFileMenuOpen;
   const setFileMenuOpen = onDataExportsOpenChange ?? setInternalFileMenuOpen;
-
-  useEffect(() => {
-    void hydrateStorage();
-    const unsubFocus = registerWindowFocusCheck(async () => {
-      await checkDiskOnWindowFocus();
-    });
-    const unsubUnload = registerBeforeUnloadGuard(() => useFinansStore.getState().isDirty);
-    return () => {
-      unsubFocus();
-      unsubUnload();
-    };
-  }, [hydrateStorage, checkDiskOnWindowFocus]);
 
   const isSelfDebtTab = activeTab === 'self_debt';
   const primaryCtaLabel = isSelfDebtTab ? 'Add purchase' : 'Update balances';
@@ -87,10 +67,7 @@ export const AppShell: React.FC<AppShellProps> = ({
     if (fileConnectionStatus === 'needs_permission') {
       return `Reconnect ${fileName}`;
     }
-    if (isSampleData) {
-      return 'Sample preview';
-    }
-    return isDirty ? 'Local copy · Unsaved' : `${fileName} · Local copy`;
+    return isDirty ? `${fileName} · Unsaved` : `${fileName} · Browser copy`;
   })();
 
   const statusDotColor = (() => {
@@ -194,7 +171,6 @@ export const AppShell: React.FC<AppShellProps> = ({
       <main className="mx-auto flex max-w-[1280px] flex-col gap-4 px-4 pt-3 pb-24 md:gap-5 md:px-6 md:pt-4 md:pb-10">
         <ConflictBanner />
         <FocusRefreshBanner />
-        <ConnectionGate />
         {children}
       </main>
 
@@ -226,7 +202,6 @@ export const AppShell: React.FC<AppShellProps> = ({
       </nav>
 
       <DataExportsModal open={fileMenuOpen} onOpenChange={setFileMenuOpen} />
-      <ToastContainer />
     </div>
   );
 };

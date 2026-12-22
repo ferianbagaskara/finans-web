@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createSampleFinansData, parseFinansData, safeParseFinansData } from './schema';
+import {
+  createEmptyFinanceData,
+  MAX_FINANS_AMOUNT,
+  MAX_FINANS_FILE_BYTES,
+  parseFinansData,
+  parseUntrustedFinansJson,
+  safeParseFinansData,
+} from './schema';
 
 describe('schema', () => {
   it('validates schemaVersion 1 and preserves unknown fields gracefully', () => {
@@ -50,7 +57,7 @@ describe('schema', () => {
   });
 
   it('rejects invalid schemaVersion, invalid dates, and broken self-debt date order', () => {
-    const base = createSampleFinansData('2026-12-22');
+    const base = createEmptyFinanceData('2026-12-22T09:00:00.000Z');
 
     expect(
       safeParseFinansData({ ...base, schemaVersion: 2 }).success,
@@ -97,19 +104,109 @@ describe('schema', () => {
     ).toBe(false);
   });
 
-  it('generates realistic IDR sample data anchored to today', () => {
-    const sample = createSampleFinansData('2026-12-22');
-    expect(sample.schemaVersion).toBe(1);
-    expect(sample.meta.currency).toBe('IDR');
+  it('creates a clean empty schemaVersion 1 finance-data payload', () => {
+    const empty = createEmptyFinanceData('2026-12-22T09:00:00.000Z');
+    expect(empty).toEqual({
+      schemaVersion: 1,
+      meta: {
+        revision: 1,
+        updatedAt: '2026-12-22T09:00:00.000Z',
+        currency: 'IDR',
+      },
+      accounts: [],
+      snapshots: [],
+      selfDebtItems: [],
+    });
+    expect(safeParseFinansData(empty).success).toBe(true);
+  });
 
-    const fullLiquid = sample.accounts.filter((a) => a.tier === 'full_liquid');
-    expect(fullLiquid.length).toBeGreaterThan(3);
-
-    const maturingNonLiquid = sample.accounts.filter(
-      (a) => a.tier === 'non_liquid' && Boolean(a.maturityDate),
+  it('rejects oversized JSON payloads over 10 MB', () => {
+    const oversized = ' '.repeat(MAX_FINANS_FILE_BYTES + 1);
+    expect(() => parseUntrustedFinansJson(oversized, 'huge.json')).toThrow(
+      /too large/i,
     );
-    expect(maturingNonLiquid.length).toBeGreaterThan(0);
-    expect(sample.snapshots.length).toBeGreaterThan(20);
-    expect(sample.selfDebtItems.length).toBeGreaterThanOrEqual(5);
+  });
+
+  it('strips prototype-pollution keys while preserving legitimate unknown fields', () => {
+    const rawJson = JSON.stringify({
+      schemaVersion: 1,
+      extraKeep: 'safe',
+      meta: { revision: 1, updatedAt: '2026-12-22T09:00:00.000Z', currency: 'IDR' },
+      accounts: [{ id: 'acc-1', name: 'BCA', tier: 'full_liquid', customTag: 'ok' }],
+      snapshots: [],
+      selfDebtItems: [],
+    }).replace(
+      '"extraKeep":"safe"',
+      '"extraKeep":"safe","__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}},"prototype":{"polluted":true}',
+    );
+
+    const parsed = parseUntrustedFinansJson(rawJson, 'untrusted.json');
+    expect(parsed.extraKeep).toBe('safe');
+    expect(parsed.accounts[0]?.customTag).toBe('ok');
+    expect(Object.prototype.hasOwnProperty.call(parsed, '__proto__')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(parsed, 'constructor')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(parsed, 'prototype')).toBe(false);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+  });
+
+  it('rejects balances and prices exceeding MAX_FINANS_AMOUNT or non-finite values', () => {
+    const base = createEmptyFinanceData('2026-12-22T09:00:00.000Z');
+    expect(
+      safeParseFinansData({
+        ...base,
+        snapshots: [
+          {
+            id: 's-huge',
+            accountId: 'acc-1',
+            date: '2026-12-22',
+            balance: MAX_FINANS_AMOUNT + 1,
+          },
+        ],
+      }).success,
+    ).toBe(false);
+
+    expect(
+      safeParseFinansData({
+        ...base,
+        snapshots: [
+          {
+            id: 's-neg',
+            accountId: 'acc-1',
+            date: '2026-12-22',
+            balance: -10,
+          },
+        ],
+      }).success,
+    ).toBe(false);
+
+    expect(
+      safeParseFinansData({
+        ...base,
+        selfDebtItems: [
+          {
+            id: 'sd-huge',
+            name: 'Too Big',
+            purchasePrice: MAX_FINANS_AMOUNT + 1,
+            boughtDate: '2026-01-01',
+            refreshDate: '2027-01-01',
+          },
+        ],
+      }).success,
+    ).toBe(false);
+
+    expect(
+      safeParseFinansData({
+        ...base,
+        selfDebtItems: [
+          {
+            id: 'sd-inf',
+            name: 'Infinite',
+            purchasePrice: Number.POSITIVE_INFINITY,
+            boughtDate: '2026-01-01',
+            refreshDate: '2027-01-01',
+          },
+        ],
+      }).success,
+    ).toBe(false);
   });
 });

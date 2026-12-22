@@ -77,7 +77,7 @@ export function upsertSnapshotsBulk(
  * Returns the latest snapshot for `accountId` with `date <= asOfDate`,
  * or `null` if no snapshot exists on or before `asOfDate`.
  */
-export function getLatestSnapshotAsOf(
+function getLatestSnapshotAsOf(
   snapshots: readonly Snapshot[],
   accountId: string,
   asOfDate: ISODate,
@@ -108,7 +108,7 @@ export function evaluateMaturity(
   return { isMaturingSoon, daysToMaturity };
 }
 
-export function computeAccountBalances(
+function computeAccountBalances(
   accounts: readonly Account[],
   snapshots: readonly Snapshot[],
   asOfDate: ISODate,

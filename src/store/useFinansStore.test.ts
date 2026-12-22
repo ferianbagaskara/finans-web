@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createSampleFinansData } from '../engine/schema';
 import type { FinansData } from '../engine/types';
 import { SyncConflictError } from '../storage/conflictGuard';
 import {
   savePersistedFileHandle,
+  savePersistedFileHandleMeta,
   type FileHandleLike,
   type FilePermissionState,
   type FilePickerHost,
@@ -11,6 +11,16 @@ import {
 import { markFallbackDirty } from '../storage/fallback';
 import { createMemoryKvStore } from '../storage/kv';
 import { createFinansStore } from './useFinansStore';
+
+function makeTestData(revision = 1, updatedAt = '2026-12-22T09:00:00.000Z'): FinansData {
+  return {
+    schemaVersion: 1,
+    meta: { revision, updatedAt, currency: 'IDR' },
+    accounts: [{ id: 'acc-1', name: 'BCA Main', tier: 'full_liquid' }],
+    snapshots: [{ id: 's-1', accountId: 'acc-1', date: '2026-12-22', balance: 15_000_000 }],
+    selfDebtItems: [],
+  };
+}
 
 function createMockHandle(initial: FinansData, permission: FilePermissionState = 'granted') {
   let content = JSON.stringify(initial, null, 2);
@@ -89,17 +99,20 @@ describe('useFinansStore', () => {
     expect(store.getState().toasts).toHaveLength(0);
   });
 
-  it('hydrates sample preview when empty, dirty fallback copy, and needs_permission handle', async () => {
+  it('never auto-loads sample data and exposes recent file metadata without bypassing the gate', async () => {
     const emptyKv = createMemoryKvStore();
-    const sampleStore = createFinansStore({ kv: emptyKv, today: () => '2026-12-22' });
-    await sampleStore.getState().hydrateStorage();
-    expect(sampleStore.getState().isHydrated).toBe(true);
-    expect(sampleStore.getState().isSampleData).toBe(true);
-    expect(sampleStore.getState().storageMode).toBe('fallback');
+    const freshStore = createFinansStore({ kv: emptyKv, today: () => '2026-12-22' });
+    await freshStore.getState().hydrateStorage();
+    expect(freshStore.getState().isHydrated).toBe(true);
+    expect(freshStore.getState().isDocumentOpen).toBe(false);
+    expect(freshStore.getState().recentFile).toBeNull();
+    expect(freshStore.getState().data.accounts).toEqual([]);
+    expect(freshStore.getState().data.snapshots).toEqual([]);
+    expect(freshStore.getState().data.selfDebtItems).toEqual([]);
+    expect(freshStore.getState().storageMode).toBe('fallback');
 
     const fallbackKv = createMemoryKvStore();
-    const customData = createSampleFinansData('2026-12-22');
-    customData.meta.revision = 4;
+    const customData = makeTestData(4);
     await markFallbackDirty(customData, {
       fileName: 'tablet.json',
       lastExportedMeta: { revision: 3, updatedAt: customData.meta.updatedAt },
@@ -109,16 +122,32 @@ describe('useFinansStore', () => {
 
     const fallbackStore = createFinansStore({ kv: fallbackKv, today: () => '2026-12-22' });
     await fallbackStore.getState().hydrateStorage();
-    expect(fallbackStore.getState().isSampleData).toBe(false);
+    expect(fallbackStore.getState().isDocumentOpen).toBe(false);
+    expect(fallbackStore.getState().recentFile).toEqual({
+      source: 'fallback_copy',
+      fileName: 'tablet.json',
+      lastOpenedAt: '2026-12-22T11:00:00.000Z',
+      isDirty: true,
+    });
     expect(fallbackStore.getState().isDirty).toBe(true);
-    expect(fallbackStore.getState().fileName).toBe('tablet.json');
     expect(fallbackStore.getState().data.meta.revision).toBe(4);
 
+    const continuedFallback = await fallbackStore.getState().continueWithRecentFile();
+    expect(continuedFallback).toBe(true);
+    expect(fallbackStore.getState().isDocumentOpen).toBe(true);
+
+    fallbackStore.getState().closeActiveDocument();
+    expect(fallbackStore.getState().isDocumentOpen).toBe(false);
+    expect(fallbackStore.getState().recentFile?.fileName).toBe('tablet.json');
+
     const fsKv = createMemoryKvStore();
-    const diskData = createSampleFinansData('2026-12-22');
-    diskData.meta.revision = 7;
+    const diskData = makeTestData(7);
     const mockHandle = createMockHandle(diskData, 'prompt');
     await savePersistedFileHandle(mockHandle.handle, fsKv);
+    await savePersistedFileHandleMeta(
+      { fileName: 'finance-data.json', lastOpenedAt: '2026-12-22T08:00:00.000Z' },
+      fsKv,
+    );
 
     const host: FilePickerHost = {
       showOpenFilePicker: vi.fn(async () => [mockHandle.handle]),
@@ -128,11 +157,88 @@ describe('useFinansStore', () => {
     await fsStore.getState().hydrateStorage();
     expect(fsStore.getState().storageMode).toBe('file_system');
     expect(fsStore.getState().fileConnectionStatus).toBe('needs_permission');
+    expect(fsStore.getState().isDocumentOpen).toBe(false);
+    expect(fsStore.getState().recentFile).toEqual({
+      source: 'file_handle',
+      fileName: 'finance-data.json',
+      lastOpenedAt: '2026-12-22T08:00:00.000Z',
+      isDirty: false,
+    });
 
-    const regranted = await fsStore.getState().regrantFilePermission();
-    expect(regranted).toBe(true);
+    const continuedHandle = await fsStore.getState().continueWithRecentFile();
+    expect(continuedHandle).toBe(true);
     expect(fsStore.getState().fileConnectionStatus).toBe('connected');
+    expect(fsStore.getState().isDocumentOpen).toBe(true);
     expect(fsStore.getState().data.meta.revision).toBe(7);
+
+    fsStore.getState().closeActiveDocument();
+    expect(fsStore.getState().isDocumentOpen).toBe(false);
+    expect(fsStore.getState().recentFile?.source).toBe('file_handle');
+  });
+
+  it('creates empty files cleanly in both file system and fallback modes and validates drops', async () => {
+    const fsKv = createMemoryKvStore();
+    const initialMock = createMockHandle(makeTestData(), 'granted');
+    const host: FilePickerHost = {
+      showOpenFilePicker: vi.fn(async () => [initialMock.handle]),
+      showSaveFilePicker: vi.fn(async () => initialMock.handle),
+    };
+    const fsStore = createFinansStore({
+      kv: fsKv,
+      host,
+      today: () => '2026-12-22',
+      nowIso: () => '2026-12-22T12:00:00.000Z',
+    });
+
+    const createdFs = await fsStore.getState().createNewFile('finance-data.json');
+    expect(createdFs).toBe(true);
+    expect(fsStore.getState().isDocumentOpen).toBe(true);
+    expect(fsStore.getState().isDirty).toBe(false);
+    expect(initialMock.getDiskData()).toEqual({
+      schemaVersion: 1,
+      meta: { revision: 1, updatedAt: '2026-12-22T12:00:00.000Z', currency: 'IDR' },
+      accounts: [],
+      snapshots: [],
+      selfDebtItems: [],
+    });
+
+    const fallbackStore = createFinansStore({
+      kv: createMemoryKvStore(),
+      today: () => '2026-12-22',
+      nowIso: () => '2026-12-22T12:30:00.000Z',
+    });
+    const createdFallback = await fallbackStore.getState().createNewFile();
+    expect(createdFallback).toBe(true);
+    expect(fallbackStore.getState().isDocumentOpen).toBe(true);
+    expect(fallbackStore.getState().isDirty).toBe(true);
+    expect(fallbackStore.getState().data.accounts).toEqual([]);
+
+    // Reject invalid dropped file without opening the gate
+    const gatedStore = createFinansStore({
+      kv: createMemoryKvStore(),
+      today: () => '2026-12-22',
+    });
+    const badFile = new File(['{broken'], 'bad.json', { type: 'application/json' });
+    await expect(
+      gatedStore.getState().openDroppedFile({ kind: 'file', file: badFile }),
+    ).rejects.toThrow();
+    expect(gatedStore.getState().isDocumentOpen).toBe(false);
+
+    // Accept valid dropped Chromium handle
+    const validMock = createMockHandle(makeTestData(3), 'granted');
+    const dropStore = createFinansStore({
+      kv: createMemoryKvStore(),
+      host,
+      today: () => '2026-12-22',
+      nowIso: () => '2026-12-22T13:00:00.000Z',
+    });
+    const droppedOk = await dropStore
+      .getState()
+      .openDroppedFile({ kind: 'handle', handle: validMock.handle });
+    expect(droppedOk).toBe(true);
+    expect(dropStore.getState().isDocumentOpen).toBe(true);
+    expect(dropStore.getState().fileConnectionStatus).toBe('connected');
+    expect(dropStore.getState().data.meta.revision).toBe(3);
   });
 
   it('performs full Account, Snapshot, Bulk Update, and Self-Debt CRUD in fallback mode', async () => {
@@ -243,9 +349,7 @@ describe('useFinansStore', () => {
 
   it('detects window-focus external changes and handles SyncConflictError recovery', async () => {
     const kv = createMemoryKvStore();
-    const initial = createSampleFinansData('2026-12-22');
-    initial.meta.revision = 1;
-    initial.meta.updatedAt = '2026-12-22T09:00:00.000Z';
+    const initial = makeTestData(1, '2026-12-22T09:00:00.000Z');
 
     const mock = createMockHandle(initial, 'granted');
     const host: FilePickerHost = {

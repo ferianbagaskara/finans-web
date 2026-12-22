@@ -59,7 +59,7 @@ export function parseISODate(date: ISODate): CalendarDateParts {
   };
 }
 
-export function formatISODate(year: number, month: number, day: number): ISODate {
+function formatISODate(year: number, month: number, day: number): ISODate {
   const y = String(year).padStart(4, '0');
   const m = String(month).padStart(2, '0');
   const d = String(day).padStart(2, '0');
@@ -74,7 +74,7 @@ export function todayISODate(now: Date = new Date()): ISODate {
   return formatISODate(now.getFullYear(), now.getMonth() + 1, now.getDate());
 }
 
-export function isValidYearMonth(value: string): boolean {
+function isValidYearMonth(value: string): boolean {
   const match = YEAR_MONTH_RE.exec(value);
   if (!match) return false;
   const month = Number(match[2]);
@@ -92,7 +92,7 @@ export function parseYearMonth(ym: YearMonth): YearMonthParts {
   };
 }
 
-export function formatYearMonth(year: number, month: number): YearMonth {
+function formatYearMonth(year: number, month: number): YearMonth {
   if (!Number.isInteger(month) || month < 1 || month > 12) {
     throw new RangeError(`Invalid month: ${month}`);
   }

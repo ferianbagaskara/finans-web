@@ -1,14 +1,14 @@
 import React, { useMemo } from 'react';
 import { Pencil, Plus } from 'lucide-react';
 import { todayISODate } from '../engine/dates';
-import { LIQUIDITY_TIERS, type Account } from '../engine/types';
+import { LIQUIDITY_TIERS, type Account, type LiquidityTier } from '../engine/types';
 import { computeWealthSummary } from '../engine/wealth';
 import { PrivacyValue } from '../components/PrivacyValue';
 import { formatIDR, formatPercent, formatShortDate, TIER_META } from '../lib/format';
 import { useFinansStore } from '../store/useFinansStore';
 
 interface WealthPageProps {
-  onOpenAddAccount?: () => void;
+  onOpenAddAccount?: (defaultTier?: LiquidityTier) => void;
   onEditAccount?: (account: Account) => void;
 }
 
@@ -83,7 +83,7 @@ export const WealthPage: React.FC<WealthPageProps> = ({
           {onOpenAddAccount && (
             <button
               type="button"
-              onClick={onOpenAddAccount}
+              onClick={() => onOpenAddAccount()}
               className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border-hairline bg-surface px-3 py-1 text-[12px] font-medium text-ink-primary hover:bg-canvas"
             >
               <Plus className="h-3.5 w-3.5" aria-hidden="true" />
@@ -122,8 +122,10 @@ export const WealthPage: React.FC<WealthPageProps> = ({
               );
             })
           ) : (
-            <div className="flex h-full w-full items-center justify-center text-[12px] text-ink-muted">
-              No balance data yet
+            <div className="flex h-full w-full items-center justify-center px-3 text-[12px] text-ink-muted">
+              {accounts.length === 0
+                ? 'Add an account to see your liquidity split'
+                : 'Record a balance snapshot to see your liquidity split'}
             </div>
           )}
         </div>
@@ -188,8 +190,18 @@ export const WealthPage: React.FC<WealthPageProps> = ({
               </div>
 
               {tierSummary.accounts.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-border-hairline p-5 text-[13px] text-ink-muted">
-                  No accounts in {meta.label}.
+                <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-dashed border-border-hairline p-5 text-[13px] text-ink-muted sm:flex-row sm:items-center">
+                  <span>No accounts in {meta.label} yet.</span>
+                  {onOpenAddAccount && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenAddAccount(tier)}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border-hairline bg-surface px-3 py-1.5 text-[12px] font-medium text-ink-primary hover:bg-canvas"
+                    >
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                      Add account
+                    </button>
+                  )}
                 </div>
               ) : (
                 <div className="overflow-x-auto rounded-xl border border-border-hairline">

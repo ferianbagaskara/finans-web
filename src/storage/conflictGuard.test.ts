@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { createSampleFinansData } from '../engine/schema';
+import { createEmptyFinanceData } from '../engine/schema';
 import {
   assertNoWriteConflict,
   compareFileMeta,
@@ -66,9 +66,8 @@ describe('conflictGuard', () => {
   });
 
   it('detects newer and older revision conflicts and throws typed SyncConflictError', () => {
-    const diskData = createSampleFinansData('2026-12-22');
+    const diskData = createEmptyFinanceData('2026-12-22T10:00:00.000Z');
     diskData.meta.revision = 4;
-    diskData.meta.updatedAt = '2026-12-22T10:00:00.000Z';
 
     expect(() =>
       assertNoWriteConflict(
@@ -122,9 +121,8 @@ describe('conflictGuard', () => {
   });
 
   it('inspects disk metadata non-blockingly for focus refresh banner', async () => {
-    const baseData = createSampleFinansData('2026-12-22');
+    const baseData = createEmptyFinanceData('2026-12-22T10:00:00.000Z');
     baseData.meta.revision = 2;
-    baseData.meta.updatedAt = '2026-12-22T10:00:00.000Z';
 
     const unchanged = await inspectDiskForExternalUpdate({
       expectedMeta: { revision: 2, updatedAt: '2026-12-22T10:00:01.200Z' },
