@@ -28,6 +28,28 @@ export const WealthPage: React.FC<WealthPageProps> = ({
 
   return (
     <div className="flex flex-col gap-4 md:gap-5">
+      {/* Wealth Header Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-[18px] font-semibold tracking-[-0.01em] text-ink-primary md:text-[20px]">
+            Wealth
+          </h1>
+          <p className="mt-0.5 text-[12px] text-ink-muted">
+            Accounts grouped across three liquidity tiers
+          </p>
+        </div>
+        {onOpenAddAccount && (
+          <button
+            type="button"
+            onClick={() => onOpenAddAccount()}
+            className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full bg-cta-marigold px-4 py-2 text-[13px] font-semibold text-ink-primary transition-colors hover:bg-[#E5A91E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-slate"
+          >
+            <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>Add account</span>
+          </button>
+        )}
+      </div>
+
       {/* 4 KPI Cards (Wealth-only) */}
       <section
         aria-label="Wealth summary"
@@ -80,16 +102,6 @@ export const WealthPage: React.FC<WealthPageProps> = ({
           <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
             Liquidity allocation
           </h2>
-          {onOpenAddAccount && (
-            <button
-              type="button"
-              onClick={() => onOpenAddAccount()}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border-hairline bg-surface px-3 py-1 text-[12px] font-medium text-ink-primary hover:bg-canvas"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              Add account
-            </button>
-          )}
         </div>
 
         <div
@@ -184,9 +196,22 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                     {tierSummary.accounts.length === 1 ? 'account' : 'accounts'}
                   </span>
                 </div>
-                <span className="text-[13px] font-semibold text-ink-primary">
-                  <PrivacyValue>{formatIDR(tierSummary.total)}</PrivacyValue>
-                </span>
+                <div className="flex items-center gap-2.5">
+                  <span className="text-[13px] font-semibold text-ink-primary tabular-nums">
+                    <PrivacyValue>{formatIDR(tierSummary.total)}</PrivacyValue>
+                  </span>
+                  {onOpenAddAccount && (
+                    <button
+                      type="button"
+                      onClick={() => onOpenAddAccount(tier)}
+                      aria-label={`Add account to ${meta.label}`}
+                      className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium text-ink-muted transition-colors hover:bg-canvas hover:text-ink-primary"
+                    >
+                      <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>Add</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               {tierSummary.accounts.length === 0 ? (

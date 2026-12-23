@@ -84,6 +84,24 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
     setIsSaving(false);
   }, [open]);
 
+  useEffect(() => {
+    if (!open) return;
+    inputRefs.current.length = orderedAccountIds.length;
+    setDrafts((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const group of orderedGroups) {
+        for (const view of group.views) {
+          if (!(view.account.id in next)) {
+            next[view.account.id] = formatIdrInput(view.balance);
+            changed = true;
+          }
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [open, orderedGroups, orderedAccountIds.length]);
+
   const { changedEntries, projectedTotal, projectedDelta, tierTotals } = useMemo(() => {
     const entries: BulkBalanceUpdateEntry[] = [];
     let total = 0;
@@ -214,10 +232,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                 </p>
                 <button
                   type="button"
-                  onClick={() => {
-                    onOpenChange(false);
-                    onOpenAddAccount();
-                  }}
+                  onClick={onOpenAddAccount}
                   className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-cta-marigold px-4 py-2 text-[13px] font-semibold text-ink-primary hover:bg-[#eab024]"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
@@ -317,6 +332,20 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
               </div>
             )}
           </div>
+
+          {orderedAccountIds.length > 0 && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-hairline bg-canvas/40 px-5 py-2.5">
+              <span className="text-[12px] text-ink-muted">Opened a new account?</span>
+              <button
+                type="button"
+                onClick={onOpenAddAccount}
+                className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full border border-border-hairline bg-surface px-3 py-1 text-[12px] font-medium text-ink-primary transition-colors hover:bg-canvas"
+              >
+                <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <span>Add new account</span>
+              </button>
+            </div>
+          )}
 
           {/* Sticky Footer */}
           <div className="border-t border-border-hairline bg-surface px-5 py-4">

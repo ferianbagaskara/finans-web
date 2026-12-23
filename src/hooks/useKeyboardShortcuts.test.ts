@@ -1,5 +1,41 @@
-import { describe, expect, it } from 'vitest';
-import { isEditableTarget, type MinimalTarget } from './useKeyboardShortcuts';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  handleShortcutKeyEvent,
+  isEditableTarget,
+  resolveAddTargetForTab,
+  type MinimalTarget,
+  type ShortcutKeyEventLike,
+  type UseKeyboardShortcutsOptions,
+} from './useKeyboardShortcuts';
+
+function makeOptions(
+  overrides: Partial<UseKeyboardShortcutsOptions> = {},
+): UseKeyboardShortcutsOptions {
+  return {
+    enabled: true,
+    activeTab: 'overview',
+    onSelectTab: vi.fn(),
+    onOpenBulkUpdate: vi.fn(),
+    onOpenAdd: vi.fn(),
+    onTogglePrivacyBlur: vi.fn(),
+    ...overrides,
+  };
+}
+
+function makeKeyEvent(
+  overrides: Partial<ShortcutKeyEventLike> = {},
+): ShortcutKeyEventLike {
+  return {
+    key: 'n',
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    target: asTarget({ tagName: 'DIV' }),
+    preventDefault: vi.fn(),
+    ...overrides,
+  };
+}
 
 function asTarget(target: MinimalTarget | null): EventTarget | null {
   return target as unknown as EventTarget | null;
@@ -65,5 +101,64 @@ describe('isEditableTarget', () => {
         }),
       ),
     ).toBe(false);
+  });
+});
+
+describe('resolveAddTargetForTab', () => {
+  it('maps overview and wealth to account and self_debt to self_debt', () => {
+    expect(resolveAddTargetForTab('overview')).toBe('account');
+    expect(resolveAddTargetForTab('wealth')).toBe('account');
+    expect(resolveAddTargetForTab('self_debt')).toBe('self_debt');
+  });
+});
+
+describe('handleShortcutKeyEvent', () => {
+  it('triggers onOpenAdd when pressing n/N on non-editable targets while enabled', () => {
+    const opts = makeOptions({ activeTab: 'wealth' });
+    const event = makeKeyEvent({ key: 'n' });
+    expect(handleShortcutKeyEvent(event, opts)).toBe(true);
+    expect(event.preventDefault).toHaveBeenCalledTimes(1);
+    expect(opts.onOpenAdd).toHaveBeenCalledTimes(1);
+
+    const upperOpts = makeOptions({ activeTab: 'self_debt' });
+    const upperEvent = makeKeyEvent({ key: 'N' });
+    expect(handleShortcutKeyEvent(upperEvent, upperOpts)).toBe(true);
+    expect(upperOpts.onOpenAdd).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores n when focused in editable elements, disabled, or modifier keys are held', () => {
+    const editableTags = ['INPUT', 'TEXTAREA', 'SELECT'];
+    for (const tagName of editableTags) {
+      const opts = makeOptions();
+      const event = makeKeyEvent({ key: 'n', target: asTarget({ tagName }) });
+      expect(handleShortcutKeyEvent(event, opts)).toBe(false);
+      expect(opts.onOpenAdd).not.toHaveBeenCalled();
+    }
+
+    const ceOpts = makeOptions();
+    const ceEvent = makeKeyEvent({
+      key: 'n',
+      target: asTarget({ tagName: 'DIV', isContentEditable: true }),
+    });
+    expect(handleShortcutKeyEvent(ceEvent, ceOpts)).toBe(false);
+    expect(ceOpts.onOpenAdd).not.toHaveBeenCalled();
+
+    const disabledOpts = makeOptions({ enabled: false });
+    const disabledEvent = makeKeyEvent({ key: 'n' });
+    expect(handleShortcutKeyEvent(disabledEvent, disabledOpts)).toBe(false);
+    expect(disabledOpts.onOpenAdd).not.toHaveBeenCalled();
+
+    const modifiers: Array<Partial<ShortcutKeyEventLike>> = [
+      { ctrlKey: true },
+      { metaKey: true },
+      { altKey: true },
+      { shiftKey: true },
+    ];
+    for (const mod of modifiers) {
+      const modOpts = makeOptions();
+      const modEvent = makeKeyEvent({ key: 'n', ...mod });
+      expect(handleShortcutKeyEvent(modEvent, modOpts)).toBe(false);
+      expect(modOpts.onOpenAdd).not.toHaveBeenCalled();
+    }
   });
 });

@@ -60,50 +60,73 @@ const TAB_KEYS: Record<string, FinansTab> = {
   '4': 'insights',
 };
 
+export function resolveAddTargetForTab(tab: FinansTab): 'account' | 'self_debt' {
+  return tab === 'self_debt' ? 'self_debt' : 'account';
+}
+
+export interface ShortcutKeyEventLike {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  altKey: boolean;
+  shiftKey: boolean;
+  target: EventTarget | null;
+  preventDefault: () => void;
+}
+
+export function handleShortcutKeyEvent(
+  event: ShortcutKeyEventLike,
+  opts: UseKeyboardShortcutsOptions,
+): boolean {
+  if (event.ctrlKey || event.metaKey || event.altKey) {
+    return false;
+  }
+  if (isEditableTarget(event.target)) {
+    return false;
+  }
+
+  const key = event.key.toLowerCase();
+
+  // Always allow Shift+H to toggle privacy blur
+  if (event.shiftKey && key === 'h') {
+    event.preventDefault();
+    opts.onTogglePrivacyBlur();
+    return true;
+  }
+
+  if (!opts.enabled || event.shiftKey) {
+    return false;
+  }
+
+  const tab = TAB_KEYS[event.key];
+  if (tab) {
+    event.preventDefault();
+    opts.onSelectTab(tab);
+    return true;
+  }
+
+  if (key === 'u') {
+    event.preventDefault();
+    opts.onOpenBulkUpdate();
+    return true;
+  }
+
+  if (key === 'n') {
+    event.preventDefault();
+    opts.onOpenAdd();
+    return true;
+  }
+
+  return false;
+}
+
 export function useKeyboardShortcuts(options: UseKeyboardShortcutsOptions): void {
   const optionsRef = useRef(options);
   optionsRef.current = options;
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.ctrlKey || event.metaKey || event.altKey) {
-        return;
-      }
-      if (isEditableTarget(event.target)) {
-        return;
-      }
-
-      const opts = optionsRef.current;
-      const key = event.key.toLowerCase();
-
-      // Always allow Shift+H to toggle privacy blur
-      if (event.shiftKey && key === 'h') {
-        event.preventDefault();
-        opts.onTogglePrivacyBlur();
-        return;
-      }
-
-      if (!opts.enabled || event.shiftKey) {
-        return;
-      }
-
-      const tab = TAB_KEYS[event.key];
-      if (tab) {
-        event.preventDefault();
-        opts.onSelectTab(tab);
-        return;
-      }
-
-      if (key === 'u') {
-        event.preventDefault();
-        opts.onOpenBulkUpdate();
-        return;
-      }
-
-      if (key === 'n') {
-        event.preventDefault();
-        opts.onOpenAdd();
-      }
+      handleShortcutKeyEvent(event, optionsRef.current);
     };
 
     window.addEventListener('keydown', handleKeyDown);

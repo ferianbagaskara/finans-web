@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { FinansData } from '../engine/types';
+import { computeWealthSummary } from '../engine/wealth';
 import { SyncConflictError } from '../storage/conflictGuard';
 import {
   savePersistedFileHandle,
@@ -424,5 +425,62 @@ describe('useFinansStore', () => {
     await store.getState().reloadFromDisk();
     expect(store.getState().data.meta.revision).toBe(9);
     expect(store.getState().lastSyncedMeta?.revision).toBe(9);
+  });
+
+  it('surfaces newly created accounts immediately in Wealth summary, Overview top-3, and persists to disk', async () => {
+    const kv = createMemoryKvStore();
+    const mock = createMockHandle(makeTestData(1, '2026-12-22T09:00:00.000Z'), 'granted');
+    const host: FilePickerHost = {
+      showOpenFilePicker: vi.fn(async () => [mock.handle]),
+      showSaveFilePicker: vi.fn(async () => mock.handle),
+    };
+
+    const store = createFinansStore({
+      kv,
+      host,
+      today: () => '2026-12-22',
+      nowIso: () => '2026-12-22T10:00:00.000Z',
+    });
+
+    await store.getState().openLocalFile();
+
+    // Create account with initial balance high enough to rank in Overview top-3
+    await store.getState().createAccount({
+      id: 'acc-new-funded',
+      name: 'Blu Savings',
+      tier: 'full_liquid',
+      initialBalance: 25_000_000,
+    });
+
+    // Create account without initial balance
+    await store.getState().createAccount({
+      id: 'acc-new-empty',
+      name: 'Jago Pocket',
+      tier: 'full_liquid',
+    });
+
+    const { accounts, snapshots } = store.getState().data;
+    const summary = computeWealthSummary(accounts, snapshots, '2026-12-22');
+    const fullLiquidIds = summary.byTier.full_liquid.accounts.map((v) => v.account.id);
+    const overviewTopIds = summary.byTier.full_liquid.topAccounts.map((v) => v.account.id);
+
+    // Both appear immediately in Wealth tier list (and BulkUpdateDrawer)
+    expect(fullLiquidIds).toContain('acc-new-funded');
+    expect(fullLiquidIds).toContain('acc-new-empty');
+    // Funded account appears in Overview top-3 (first by balance)
+    expect(overviewTopIds[0]).toBe('acc-new-funded');
+    expect(overviewTopIds).toContain('acc-new-empty');
+
+    // Persisted straight to the connected local file
+    const disk = mock.getDiskData();
+    expect(disk.accounts.map((a) => a.id)).toEqual(
+      expect.arrayContaining(['acc-new-funded', 'acc-new-empty']),
+    );
+    expect(
+      disk.snapshots.some(
+        (s) => s.accountId === 'acc-new-funded' && s.balance === 25_000_000,
+      ),
+    ).toBe(true);
+    expect(store.getState().isDirty).toBe(false);
   });
 });

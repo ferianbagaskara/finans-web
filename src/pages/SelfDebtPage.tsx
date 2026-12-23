@@ -79,6 +79,18 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
 
   return (
     <div className="flex flex-col gap-4 md:gap-5">
+      {/* Self-Debt Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-[18px] font-semibold tracking-[-0.01em] text-ink-primary md:text-[20px]">
+            Self-Debt
+          </h1>
+          <p className="mt-0.5 text-[12px] text-ink-muted">
+            Track cash purchases, daily payoff progress, and monthly burn.
+          </p>
+        </div>
+      </div>
+
       {/* 4 Full-Amount KPI Cards */}
       <section
         aria-label="Self-debt totals"

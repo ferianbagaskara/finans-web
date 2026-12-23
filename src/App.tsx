@@ -2,7 +2,10 @@ import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { ConnectionGate } from './components/ConnectionGate';
 import { ToastContainer } from './components/ToastContainer';
 import type { Account, LiquidityTier, SelfDebtItem } from './engine/types';
-import { useKeyboardShortcuts } from './hooks/useKeyboardShortcuts';
+import {
+  resolveAddTargetForTab,
+  useKeyboardShortcuts,
+} from './hooks/useKeyboardShortcuts';
 import { registerWindowFocusCheck } from './storage/conflictGuard';
 import { registerBeforeUnloadGuard } from './storage/fallback';
 import { useFinansStore } from './store/useFinansStore';
@@ -113,7 +116,7 @@ export function App() {
   );
 
   const handleOpenAddForTab = useCallback(() => {
-    if (activeTab === 'self_debt') {
+    if (resolveAddTargetForTab(activeTab) === 'self_debt') {
       openAddPurchase();
     } else {
       openAddAccount();
