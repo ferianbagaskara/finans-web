@@ -1,4 +1,4 @@
-# FINANS — Easy Finance
+# FINANS — Financial with Luck
 
 FINANS is a private personal finance tracker for your wealth and cash-purchase self-debt. It runs right in your browser and keeps everything in a single `finance-data.json` file on your own device.
 
@@ -30,6 +30,9 @@ FINANS is a private personal finance tracker for your wealth and cash-purchase s
 ### Quick Tips
 - **Hide amounts:** Press `Shift + H` on desktop (or use the eye button) to blur all numbers when someone is nearby.
 - **Fast balance updates:** Press `U` on desktop to update all your account balances in one step.
+- **Light & Dark mode:** Use the sun/moon button in the header to switch themes anytime.
+- **English & Bahasa Indonesia:** Use the **EN | ID** toggle in the header to switch languages and number/date formatting.
+- **Choose your currency:** Pick one currency per file — `IDR`, `USD`, `SGD`, `EUR`, `MYR`, `GBP`, `AUD`, or `JPY` — when creating a new file or from the file menu. Changing the currency updates only the display symbol and keeps your numbers untouched. All figures display with 2 decimal places.
 - **Sync across devices:** Save your `finance-data.json` inside your own synced folder, such as Google Drive, OneDrive, iCloud, or Syncthing.
 
 ## Privacy & Your Data

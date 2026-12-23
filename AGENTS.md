@@ -13,7 +13,7 @@ Before writing code, consult:
 
 ## 2. Approved Third-Party Skills (MIT Only)
 Keep `.agents/skills/` lean—install only these targeted MIT-licensed community skills (review each `SKILL.md` and any bundled scripts before committing; never install full overlapping packs):
-- `vercel-labs/agent-skills` → `web-design-guidelines`: Accessibility (`aria-label`, `:focus-visible`, keyboard handling, touch targets, `prefers-reduced-motion`). Defer to `docs/PRD.md` on locked `en-US` formatting.
+- `vercel-labs/agent-skills` → `web-design-guidelines`: Accessibility (`aria-label`, `:focus-visible`, keyboard handling, touch targets, `prefers-reduced-motion`). Defer to `docs/PRD.md` on `en-US` / `id-ID` locale-matched formatting.
 - `vercel-labs/agent-skills` → `vercel-react-best-practices`: Client-side React 19 re-render discipline (especially `BulkUpdateDrawer`), render-time derivation, and bundle hygiene. Ignore SSR/Next.js/RSC sections.
 - `rekryt/skill-tailwind`: Tailwind CSS v4 implementation layer (`@theme`, CSS-first config, v3-to-v4 migration traps). Defer visual tokens strictly to `docs/DESIGN.md`.
 - `addyosmani/agent-skills` → `test-driven-development`: Red-green-refactor discipline for pure math (`src/engine/`) and storage/conflict guard logic (`src/storage/`).
@@ -27,7 +27,7 @@ Keep `.agents/skills/` lean—install only these targeted MIT-licensed community
    - **Recharts v3+:** Pin `recharts` `^3.0.0`. Always wrap `ResponsiveContainer` inside a parent with an explicit pixel height (`h-[240px]`, `h-[280px]`) to prevent zero-height collapse.
    - **Radix Dialog Primitives:** Build `BulkUpdateDrawer`, account/purchase CRUD modals, and confirmation dialogs on `@radix-ui/react-dialog`—never hand-roll focus traps or backdrop scroll locks.
 4. **Permissive Commercial-Safe Licenses Only:** Keep `"license": "MIT"` in `package.json`. Only install packages under `MIT`, `Apache-2.0`, `ISC`, `BSD-2-Clause`, `BSD-3-Clause`, or `SIL OFL 1.1`. Never add `GPL`, `AGPL`, `LGPL`, `SSPL`, or non-commercial dependencies.
-5. **Terminology Guardrail:** Never write `amortize`, `amortization`, `Total net worth`, `Liquidity journey`, `Best month`, `Total amortized`, `Archived accounts`, `Option B Bridge`, or a `web app` header badge anywhere in UI copy or labels.
+5. **Terminology Guardrail:** Never write `amortize`, `amortization`, `amortisasi`, `Total net worth`, `Liquidity journey`, `Best month`, `Total amortized`, `Archived accounts`, `Option B Bridge`, or a `web app` header badge anywhere in UI copy or labels.
 6. **Pure Math Separation:** All date, wealth carryover, MoM `%`, and self-debt payoff formulas MUST live in `src/engine/` with zero React/DOM imports and full Vitest coverage.
 7. **Timezone-Proof Dates:** Never use `new Date("YYYY-MM-DD")` or `toISOString().slice(0, 10)` for local calendar logic. Always use `src/engine/dates.ts`.
 8. **Strict Schema Compatibility:** Persist `finance-data.json` with `schemaVersion: 1` validated by `zod`. Preserve unknown fields gracefully on read/write.

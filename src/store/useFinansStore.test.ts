@@ -483,4 +483,41 @@ describe('useFinansStore', () => {
     ).toBe(true);
     expect(store.getState().isDirty).toBe(false);
   });
+
+  it('supports creating files with a chosen currency and changing meta.currency without altering raw numbers', async () => {
+    const kv = createMemoryKvStore();
+    const store = createFinansStore({
+      kv,
+      today: () => '2026-12-22',
+      nowIso: () => '2026-12-22T14:00:00.000Z',
+    });
+
+    await store.getState().createNewFile('finance-data.json', 'EUR');
+    expect(store.getState().data.meta.currency).toBe('EUR');
+
+    await store.getState().createAccount({
+      id: 'acc-eur',
+      name: 'Main Checking',
+      tier: 'full_liquid',
+      initialBalance: 1250.5,
+    });
+    await store.getState().createSelfDebtItem({
+      id: 'sd-eur',
+      name: 'Phone',
+      purchasePrice: 899.99,
+      boughtDate: '2026-12-01',
+      refreshDate: '2027-12-01',
+    });
+
+    const revBeforeSame = store.getState().data.meta.revision;
+    await store.getState().setCurrency('EUR');
+    expect(store.getState().data.meta.revision).toBe(revBeforeSame);
+
+    await store.getState().setCurrency('USD');
+    expect(store.getState().data.meta.currency).toBe('USD');
+    expect(store.getState().data.meta.revision).toBe(revBeforeSame + 1);
+    expect(store.getState().data.snapshots[0]?.balance).toBe(1250.5);
+    expect(store.getState().data.selfDebtItems[0]?.purchasePrice).toBe(899.99);
+    expect(store.getState().isDirty).toBe(true);
+  });
 });

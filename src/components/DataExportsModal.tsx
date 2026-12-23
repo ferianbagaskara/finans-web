@@ -9,8 +9,14 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import {
+  CURRENCY_LIST,
+  DEFAULT_CURRENCY,
+  type CurrencyCode,
+} from '../engine/currency';
 import { formatFinansFileError } from '../storage/fileSystem';
 import { useFinansStore } from '../store/useFinansStore';
+import { useI18n } from '../store/useLanguageStore';
 
 interface DataExportsModalProps {
   open: boolean;
@@ -21,15 +27,18 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
   open,
   onOpenChange,
 }) => {
+  const { lang, t } = useI18n();
   const storageMode = useFinansStore((s) => s.storageMode);
   const fileConnectionStatus = useFinansStore((s) => s.fileConnectionStatus);
   const fileName = useFinansStore((s) => s.fileName);
   const isDirty = useFinansStore((s) => s.isDirty);
+  const currency = useFinansStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
 
   const openLocalFile = useFinansStore((s) => s.openLocalFile);
   const saveAsNewLocalFile = useFinansStore((s) => s.saveAsNewLocalFile);
   const regrantFilePermission = useFinansStore((s) => s.regrantFilePermission);
   const closeActiveDocument = useFinansStore((s) => s.closeActiveDocument);
+  const setCurrency = useFinansStore((s) => s.setCurrency);
   const importFallbackJson = useFinansStore((s) => s.importFallbackJson);
   const exportFallbackJson = useFinansStore((s) => s.exportFallbackJson);
   const exportJsonBackup = useFinansStore((s) => s.exportJsonBackup);
@@ -41,12 +50,16 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
 
   const statusLabel = (() => {
     if (fileConnectionStatus === 'connected') {
-      return isDirty ? `${fileName} · Saving` : `${fileName} · Connected`;
+      return isDirty
+        ? t.dataExports.statusSaving(fileName)
+        : t.dataExports.statusConnected(fileName);
     }
     if (fileConnectionStatus === 'needs_permission') {
-      return `Permission needed for ${fileName}`;
+      return t.dataExports.statusPermissionNeeded(fileName);
     }
-    return isDirty ? `${fileName} · Unsaved local changes` : `${fileName} · Browser working copy`;
+    return isDirty
+      ? t.dataExports.statusUnsaved(fileName)
+      : t.dataExports.statusBrowserCopy(fileName);
   })();
 
   const statusDotColor = (() => {
@@ -63,15 +76,15 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
       await importFallbackJson(file);
       onOpenChange(false);
     } catch (err) {
-      pushToast(formatFinansFileError(err), 'error');
+      pushToast(formatFinansFileError(err, lang), 'error');
     }
   };
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/25" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border-hairline bg-surface outline-none md:rounded-3xl">
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/25 dark:bg-black/50" />
+        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] max-w-[480px] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border-hairline bg-surface outline-none md:rounded-3xl">
           <input
             ref={fileInputRef}
             type="file"
@@ -84,23 +97,23 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
           <div className="flex items-start justify-between gap-3 border-b border-border-hairline px-5 py-4">
             <div>
               <Dialog.Title className="text-[16px] font-semibold text-ink-primary">
-                Data & exports
+                {t.dataExports.title}
               </Dialog.Title>
               <Dialog.Description className="mt-0.5 text-[12px] text-ink-muted">
-                All data stays local in your browser or your chosen JSON file.
+                {t.dataExports.description}
               </Dialog.Description>
             </div>
             <Dialog.Close
-              aria-label="Close data and exports dialog"
+              aria-label={t.dataExports.closeAria}
               className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-hairline text-ink-muted hover:bg-canvas hover:text-ink-primary"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </Dialog.Close>
           </div>
 
-          <div className="flex flex-col gap-5 px-5 py-4">
+          <div className="flex flex-col gap-5 overflow-y-auto px-5 py-4">
             {/* Status Card */}
-            <div className="rounded-xl border border-border-hairline bg-canvas/60 p-3.5">
+            <div className="rounded-xl border border-border-hairline bg-canvas/60 p-3.5 dark:bg-elevated/60">
               <div className="flex items-center gap-2 text-[13px] font-semibold text-ink-primary">
                 <span
                   className={`h-2 w-2 shrink-0 rounded-full ${statusDotColor}`}
@@ -110,28 +123,61 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
               </div>
               <p className="mt-1 pl-4 text-[12px] text-ink-muted">
                 {storageMode === 'file_system'
-                  ? 'Direct local file mode (File System Access API)'
-                  : 'Browser storage + JSON import/export mode'}
+                  ? t.dataExports.modeFileSystem
+                  : t.dataExports.modeFallback}
               </p>
             </div>
 
+            {/* Display Currency */}
+            <section className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between gap-3">
+                <label
+                  htmlFor="data-exports-currency"
+                  className="text-[12px] font-semibold text-ink-muted"
+                >
+                  {t.dataExports.currencyHeading}
+                </label>
+                <select
+                  id="data-exports-currency"
+                  aria-label={t.dataExports.currencySelectAria}
+                  value={currency}
+                  onChange={(e) => {
+                    const next = e.target.value as CurrencyCode;
+                    void setCurrency(next).catch(() =>
+                      pushToast(t.dataExports.saveNewFailed, 'error'),
+                    );
+                  }}
+                  className="cursor-pointer rounded-xl border border-border-hairline bg-elevated px-3 py-1.5 text-[13px] font-medium text-ink-primary outline-none focus-visible:outline-2 focus-visible:outline-ink-slate"
+                >
+                  {CURRENCY_LIST.map((c) => (
+                    <option key={c.code} value={c.code}>
+                      {c.code} — {c.symbol}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <p className="text-[11px] text-ink-muted">{t.dataExports.currencyHelper}</p>
+            </section>
+
             {/* Local File Controls */}
             <section className="flex flex-col gap-2">
-              <h3 className="text-[12px] font-semibold text-ink-muted">Local file</h3>
+              <h3 className="text-[12px] font-semibold text-ink-muted">
+                {t.dataExports.localFileHeading}
+              </h3>
               <div className="flex flex-col gap-2">
                 {fileConnectionStatus === 'needs_permission' && (
                   <button
                     type="button"
                     onClick={() => {
                       void regrantFilePermission().catch(() =>
-                        pushToast('Could not reconnect local file.', 'error'),
+                        pushToast(t.dataExports.reconnectFailed, 'error'),
                       );
                       onOpenChange(false);
                     }}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-xl bg-ink-slate px-3.5 py-2.5 text-left text-[13px] font-medium text-white hover:bg-ink-primary"
+                    className="flex cursor-pointer items-center gap-2.5 rounded-xl bg-pill-active px-3.5 py-2.5 text-left text-[13px] font-medium text-pill-active-ink hover:opacity-90"
                   >
                     <FolderOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    <span>Reconnect {fileName}</span>
+                    <span>{t.dataExports.reconnectFile(fileName)}</span>
                   </button>
                 )}
 
@@ -141,27 +187,27 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
                       type="button"
                       onClick={() => {
                         void openLocalFile().catch(() =>
-                          pushToast('Could not open file.', 'error'),
+                          pushToast(t.dataExports.openFailed, 'error'),
                         );
                         onOpenChange(false);
                       }}
                       className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-primary hover:bg-canvas"
                     >
                       <FolderOpen className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
-                      <span>Switch / open local file</span>
+                      <span>{t.dataExports.switchOpenLocal}</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => {
                         void saveAsNewLocalFile().catch(() =>
-                          pushToast('Could not save new file.', 'error'),
+                          pushToast(t.dataExports.saveNewFailed, 'error'),
                         );
                         onOpenChange(false);
                       }}
                       className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-primary hover:bg-canvas"
                     >
                       <Save className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
-                      <span>Save as new file</span>
+                      <span>{t.dataExports.saveAsNew}</span>
                     </button>
                   </>
                 )}
@@ -172,7 +218,7 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
                   className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-primary hover:bg-canvas"
                 >
                   <Upload className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
-                  <span>Import JSON backup</span>
+                  <span>{t.dataExports.importJsonBackup}</span>
                 </button>
 
                 <button
@@ -184,21 +230,23 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
                   className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-muted hover:bg-canvas hover:text-ink-primary"
                 >
                   <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span>Close / Switch file</span>
+                  <span>{t.dataExports.closeSwitchFile}</span>
                 </button>
               </div>
             </section>
 
             {/* Export Controls */}
             <section className="flex flex-col gap-2 border-t border-border-hairline pt-4">
-              <h3 className="text-[12px] font-semibold text-ink-muted">Exports</h3>
+              <h3 className="text-[12px] font-semibold text-ink-muted">
+                {t.dataExports.exportsHeading}
+              </h3>
               <div className="flex flex-col gap-2">
                 <button
                   type="button"
                   onClick={() => {
                     if (storageMode === 'fallback') {
                       void exportFallbackJson().catch(() =>
-                        pushToast('Could not export JSON.', 'error'),
+                        pushToast(t.dataExports.exportJsonFailed, 'error'),
                       );
                     } else {
                       exportJsonBackup();
@@ -208,7 +256,7 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
                   className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-primary hover:bg-canvas"
                 >
                   <Download className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
-                  <span>Export finance-data.json</span>
+                  <span>{t.dataExports.exportJson}</span>
                 </button>
                 <button
                   type="button"
@@ -219,7 +267,7 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
                   className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-primary hover:bg-canvas"
                 >
                   <FileSpreadsheet className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
-                  <span>Export Snapshots CSV</span>
+                  <span>{t.dataExports.exportSnapshotsCsv}</span>
                 </button>
                 <button
                   type="button"
@@ -230,7 +278,7 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
                   className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-border-hairline bg-surface px-3.5 py-2.5 text-left text-[13px] font-medium text-ink-primary hover:bg-canvas"
                 >
                   <FileSpreadsheet className="h-4 w-4 shrink-0 text-ink-muted" aria-hidden="true" />
-                  <span>Export Self-Debt CSV</span>
+                  <span>{t.dataExports.exportSelfDebtCsv}</span>
                 </button>
               </div>
             </section>

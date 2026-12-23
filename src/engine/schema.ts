@@ -1,4 +1,9 @@
 import { z } from 'zod';
+import {
+  DEFAULT_CURRENCY,
+  SUPPORTED_CURRENCIES,
+  type CurrencyCode,
+} from './currency';
 import { isValidISODate } from './dates';
 import type { FinansData } from './types';
 
@@ -28,10 +33,12 @@ const ISODateSchema = z
 
 const LiquidityTierSchema = z.enum(['full_liquid', 'semi_liquid', 'non_liquid']);
 
+const CurrencyCodeSchema = z.enum(SUPPORTED_CURRENCIES);
+
 const FinansMetaSchema = z.looseObject({
   revision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
   updatedAt: z.string().min(1),
-  currency: z.literal('IDR').default('IDR'),
+  currency: CurrencyCodeSchema.optional().default(DEFAULT_CURRENCY),
 });
 
 const AccountSchema = z.looseObject({
@@ -127,13 +134,14 @@ export function parseUntrustedFinansJson(
  */
 export function createEmptyFinanceData(
   nowIso: string = new Date().toISOString(),
+  currency: CurrencyCode = DEFAULT_CURRENCY,
 ): FinansData {
   return parseFinansData({
     schemaVersion: 1,
     meta: {
       revision: 1,
       updatedAt: nowIso,
-      currency: 'IDR',
+      currency,
     },
     accounts: [],
     snapshots: [],

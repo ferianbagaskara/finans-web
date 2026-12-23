@@ -63,11 +63,11 @@ describe('csvExport', () => {
     const csv = buildSnapshotsCsv(data);
     const lines = csv.trimEnd().split('\r\n');
     expect(lines[0]).toBe(
-      'snapshot_id,date,account_id,account_name,tier,category,maturity_date,balance_idr,note',
+      'snapshot_id,date,account_id,account_name,tier,category,maturity_date,currency,balance,note',
     );
-    expect(lines[1]).toBe('s-1,2026-12-20,acc-a,BCA Main,full_liquid,,,15000000,');
+    expect(lines[1]).toBe('s-1,2026-12-20,acc-a,BCA Main,full_liquid,,,IDR,15000000.00,');
     expect(csv).toContain(
-      's-2,2026-12-22,acc-b,"Deposito ""Promo"", 6M",non_liquid,Time Deposit,2027-01-10,50000000,"Rollover\ncheck"',
+      's-2,2026-12-22,acc-b,"Deposito ""Promo"", 6M",non_liquid,Time Deposit,2027-01-10,IDR,50000000.00,"Rollover\ncheck"',
     );
   });
 
@@ -111,19 +111,19 @@ describe('csvExport', () => {
 
     const lines = csv.split('\r\n').filter(Boolean);
     expect(lines[0]).toBe(
-      'item_id,name,category,status,bought_date,refresh_date,purchase_price_idr,remaining_idr,monthly_burn_idr,daily_burn_idr,paid_off_percent,remaining_months,bonus_days,closed_early_date,resale_price_idr,realized_daily_cost_idr,note',
+      'item_id,name,category,status,bought_date,refresh_date,currency,purchase_price,remaining,monthly_burn,daily_burn,paid_off_percent,remaining_months,bonus_days,closed_early_date,resale_price,realized_daily_cost,note',
     );
     // sd-paid (2026-10-01): 10 bonus days as of 2026-12-22
-    expect(lines[1]).toContain(',paid_off,2026-10-01,2026-12-12,3000000,0,');
+    expect(lines[1]).toContain(',paid_off,2026-10-01,2026-12-12,IDR,3000000.00,0.00,');
     expect(lines[1]).toContain(',100.00,0 mo,10,,,,');
     // sd-closed (2026-11-01): realized daily cost = (5M - 2M) / 10 = 300000
     expect(lines[2]).toContain(
-      'sd-closed,"Monitor, Broken",,closed_early,2026-11-01,2027-05-01,5000000,0,',
+      'sd-closed,"Monitor, Broken",,closed_early,2026-11-01,2027-05-01,IDR,5000000.00,0.00,',
     );
-    expect(lines[2]).toContain(',2026-11-11,2000000,300000,Sold locally');
+    expect(lines[2]).toContain(',2026-11-11,2000000.00,300000,Sold locally');
     // sd-active (2026-11-22): 30 elapsed / 100 total = 30.00%, 70 days left -> 2.3 mo left
     expect(lines[3]).toContain(
-      'sd-active,"Laptop 14""",Work,active,2026-11-22,2027-03-02,10000000,7000000,3000000,100000,30.00,2.3 mo left,0,,,,',
+      'sd-active,"Laptop 14""",Work,active,2026-11-22,2027-03-02,IDR,10000000.00,7000000.00,3000000.00,100000.00,30.00,2.3 mo left,0,,,,',
     );
   });
 
@@ -213,5 +213,17 @@ describe('csvExport', () => {
     const debtCsv = buildSelfDebtCsv(data, '2026-12-22');
     expect(debtCsv).toContain(",'+Laptop,");
     expect(debtCsv).toContain(",'-rebate");
+  });
+
+  it('exports non-IDR currency code with 2-decimal precision', () => {
+    const usdData: FinansData = {
+      schemaVersion: 1,
+      meta: { revision: 1, updatedAt: '2026-12-22T09:00:00.000Z', currency: 'USD' },
+      accounts: [{ id: 'acc-1', name: 'Checking', tier: 'full_liquid' }],
+      snapshots: [{ id: 's-1', accountId: 'acc-1', date: '2026-12-22', balance: 1250.5 }],
+      selfDebtItems: [],
+    };
+    const snapCsv = buildSnapshotsCsv(usdData);
+    expect(snapCsv).toContain('s-1,2026-12-22,acc-1,Checking,full_liquid,,,USD,1250.50,');
   });
 });

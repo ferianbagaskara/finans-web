@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY, type CurrencyCode } from './currency';
 import {
   addDays,
   addMonths,
@@ -23,6 +24,7 @@ interface AccountBalanceSeriesSpec {
  */
 export function createExampleFinanceData(
   today: ISODate = todayISODate(),
+  currency: CurrencyCode = DEFAULT_CURRENCY,
 ): FinansData {
   // Validate anchor date strictly as a YYYY-MM-DD calendar string.
   parseISODate(today);
@@ -269,7 +271,7 @@ export function createExampleFinanceData(
     meta: {
       revision: 1,
       updatedAt: `${today}T09:00:00.000Z`,
-      currency: 'IDR',
+      currency,
     },
     accounts,
     snapshots,

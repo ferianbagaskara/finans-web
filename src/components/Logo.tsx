@@ -11,7 +11,7 @@ export const LogoMark: React.FC<LogoMarkProps> = ({
   monochrome = false,
   className = '',
 }) => {
-  const spine = monochrome ? 'currentColor' : '#1F2937';
+  const spine = monochrome ? 'currentColor' : 'var(--logo-spine, #1F2937)';
   const full = monochrome ? 'currentColor' : '#38BDF8';
   const semi = monochrome ? 'currentColor' : '#34D399';
   const non = monochrome ? 'currentColor' : '#FDE047';
@@ -45,7 +45,7 @@ export const FinansLogo: React.FC<FinansLogoProps> = ({
 }) => (
   <span className={`inline-flex items-center gap-2 select-none ${className}`}>
     <LogoMark size={markSize} />
-    <span className="text-[16px] font-bold tracking-[0.04em] text-[#111111]">
+    <span className="text-[16px] font-bold tracking-[0.04em] text-ink-primary">
       FINANS
     </span>
   </span>

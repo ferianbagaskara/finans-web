@@ -9,6 +9,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { DEFAULT_CURRENCY, type CurrencyCode } from '../engine/currency';
 import { todayISODate } from '../engine/dates';
 import {
   computeSelfDebtTotals,
@@ -19,18 +20,23 @@ import { LIQUIDITY_TIERS, type MonthlyWealthPoint } from '../engine/types';
 import { computeMonthlyWealthSeries, computeWealthSummary } from '../engine/wealth';
 import { PrivacyValue } from '../components/PrivacyValue';
 import { RangePills } from '../components/RangePills';
+import type { Language, TranslationDict } from '../i18n';
 import {
-  formatCompactIDR,
-  formatIDR,
+  formatCompactCurrency,
+  formatCurrency,
   formatPercent,
+  formatRemainingMonthsLabel,
   formatShortDate,
-  formatSignedIDR,
+  formatSignedCurrency,
   formatSignedPercent,
   formatYearMonthLong,
   formatYearMonthShort,
-  TIER_META,
+  getTierMeta,
 } from '../lib/format';
+import { getChartPalette } from '../lib/theme';
 import { useFinansStore } from '../store/useFinansStore';
+import { useI18n } from '../store/useLanguageStore';
+import { useThemeStore } from '../store/useThemeStore';
 
 interface OverviewTooltipPayloadItem {
   payload?: MonthlyWealthPoint;
@@ -39,38 +45,52 @@ interface OverviewTooltipPayloadItem {
 interface OverviewTooltipProps {
   active?: boolean;
   payload?: readonly OverviewTooltipPayloadItem[];
+  currency: CurrencyCode;
+  lang: Language;
+  t: TranslationDict;
 }
 
-const WealthTooltip: React.FC<OverviewTooltipProps> = ({ active, payload }) => {
+const WealthTooltip: React.FC<OverviewTooltipProps> = ({
+  active,
+  payload,
+  currency,
+  lang,
+  t,
+}) => {
   const point = payload?.[0]?.payload;
   if (!active || !point) return null;
 
   return (
-    <div className="rounded-xl border border-border-hairline bg-surface p-3 text-[12px] text-ink-primary">
+    <div className="rounded-xl border border-border-hairline bg-elevated p-3 text-[12px] text-ink-primary">
       <p className="font-semibold text-ink-primary">
-        {formatYearMonthLong(point.month)}
+        {formatYearMonthLong(point.month, lang)}
         {point.isCurrentMonth ? (
-          <span className="ml-1.5 font-normal text-ink-muted">(Live)</span>
+          <span className="ml-1.5 font-normal text-ink-muted">{t.overview.liveTag}</span>
         ) : null}
       </p>
       <div className="mt-2 space-y-1 tabular-nums">
         <div className="flex items-center justify-between gap-6 border-b border-border-hairline pb-1 font-semibold">
-          <span>Total wealth</span>
-          <span>{formatIDR(point.total)}</span>
+          <span>{t.overview.totalWealth}</span>
+          <span className="whitespace-nowrap">{formatCurrency(point.total, currency, lang)}</span>
         </div>
-        {LIQUIDITY_TIERS.map((tier) => (
-          <div key={tier} className="flex items-center justify-between gap-6">
-            <span className="inline-flex items-center gap-1.5 text-ink-muted">
-              <span
-                className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: TIER_META[tier].fill }}
-                aria-hidden="true"
-              />
-              {TIER_META[tier].label}
-            </span>
-            <span className="font-medium text-ink-primary">{formatIDR(point[tier])}</span>
-          </div>
-        ))}
+        {LIQUIDITY_TIERS.map((tier) => {
+          const meta = getTierMeta(tier, lang);
+          return (
+            <div key={tier} className="flex items-center justify-between gap-6">
+              <span className="inline-flex items-center gap-1.5 text-ink-muted">
+                <span
+                  className="h-2 w-2 rounded-full"
+                  style={{ backgroundColor: meta.fill }}
+                  aria-hidden="true"
+                />
+                {meta.label}
+              </span>
+              <span className="font-medium whitespace-nowrap text-ink-primary">
+                {formatCurrency(point[tier], currency, lang)}
+              </span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -87,12 +107,16 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   onOpenAddAccount,
   onOpenAddPurchase,
 }) => {
+  const { lang, t } = useI18n();
   const accounts = useFinansStore((s) => s.data.accounts);
   const snapshots = useFinansStore((s) => s.data.snapshots);
   const selfDebtItems = useFinansStore((s) => s.data.selfDebtItems);
+  const currency = useFinansStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
   const insightsRange = useFinansStore((s) => s.insightsRange);
   const setInsightsRange = useFinansStore((s) => s.setInsightsRange);
   const setActiveTab = useFinansStore((s) => s.setActiveTab);
+  const theme = useThemeStore((s) => s.theme);
+  const chart = useMemo(() => getChartPalette(theme), [theme]);
 
   const today = todayISODate();
 
@@ -120,36 +144,37 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   return (
     <div className="flex flex-col gap-4 md:gap-5">
       {/* 3 KPI Cards */}
-      <section aria-label="Key metrics" className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <section aria-label={t.overview.keyMetricsAria} className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[12px] font-medium text-ink-muted">Total wealth</h2>
+            <h2 className="text-[12px] font-medium text-ink-muted">{t.overview.totalWealth}</h2>
             {summary.momPercent !== null ? (
               <span
                 className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
                   momPositive
-                    ? 'bg-[#DCFCE7] text-[#065F46]'
-                    : 'bg-[#FEE2E2] text-[#991B1B]'
+                    ? 'bg-badge-up-bg text-badge-up-ink'
+                    : 'bg-badge-down-bg text-badge-down-ink'
                 }`}
               >
-                <PrivacyValue>{formatSignedPercent(summary.momPercent)}</PrivacyValue> MoM
+                <PrivacyValue>{formatSignedPercent(summary.momPercent, 1, lang)}</PrivacyValue>{' '}
+                {t.overview.momSuffix}
               </span>
             ) : (
               <span className="text-[11px] font-medium text-ink-muted tabular-nums">—</span>
             )}
           </div>
-          <p className="mt-2 text-[26px] leading-tight font-bold tracking-[-0.02em] text-ink-primary md:text-[30px]">
-            <PrivacyValue>{formatIDR(summary.total)}</PrivacyValue>
+          <p className="mt-2 text-[21px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap text-ink-primary tabular-nums sm:text-[23px] md:text-[20px] lg:text-[24px] xl:text-[26px]">
+            <PrivacyValue>{formatCurrency(summary.total, currency, lang)}</PrivacyValue>
           </p>
           <p className="mt-1.5 text-[12px] text-ink-muted tabular-nums">
-            As of {formatShortDate(summary.asOfDate)}
+            {t.overview.asOf(formatShortDate(summary.asOfDate, lang))}
           </p>
         </div>
 
         <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
-          <h2 className="text-[12px] font-medium text-ink-muted">Monthly growth</h2>
+          <h2 className="text-[12px] font-medium text-ink-muted">{t.overview.monthlyGrowth}</h2>
           <p
-            className={`mt-2 text-[26px] leading-tight font-bold tracking-[-0.02em] md:text-[30px] ${
+            className={`mt-2 text-[21px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap tabular-nums sm:text-[23px] md:text-[20px] lg:text-[24px] xl:text-[26px] ${
               summary.momDelta === null
                 ? 'text-ink-primary'
                 : deltaPositive
@@ -158,34 +183,37 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             }`}
           >
             <PrivacyValue>
-              {summary.momDelta === null ? '—' : formatSignedIDR(summary.momDelta)}
+              {summary.momDelta === null
+                ? '—'
+                : formatSignedCurrency(summary.momDelta, currency, lang)}
             </PrivacyValue>
           </p>
           <p className="mt-1.5 text-[12px] text-ink-muted">
-            {summary.momDelta === null
-              ? 'No prior closed month snapshot'
-              : 'vs prior closed month-end'}
+            {summary.momDelta === null ? t.overview.noPriorMonth : t.overview.vsPriorMonth}
           </p>
         </div>
 
         <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[12px] font-medium text-ink-muted">Active self-debt</h2>
+            <h2 className="text-[12px] font-medium text-ink-muted">{t.overview.activeSelfDebt}</h2>
             <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-ink-muted tabular-nums">
               <span
                 className="h-2 w-2 rounded-full bg-debt-walnut"
                 aria-hidden="true"
               />
-              {debtTotals.activeCount} {debtTotals.activeCount === 1 ? 'item' : 'items'}
+              {t.overview.itemCount(debtTotals.activeCount)}
             </span>
           </div>
-          <p className="mt-2 text-[26px] leading-tight font-bold tracking-[-0.02em] text-ink-primary md:text-[30px]">
-            <PrivacyValue>{formatIDR(debtTotals.remainingSelfDebt)}</PrivacyValue>
+          <p className="mt-2 text-[21px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap text-ink-primary tabular-nums sm:text-[23px] md:text-[20px] lg:text-[24px] xl:text-[26px]">
+            <PrivacyValue>
+              {formatCurrency(debtTotals.remainingSelfDebt, currency, lang)}
+            </PrivacyValue>
           </p>
           <p className="mt-1.5 text-[12px] text-ink-muted">
-            counts down daily ·{' '}
-            <PrivacyValue className="font-medium text-ink-primary">
-              {formatCompactIDR(debtTotals.monthlyBurn)}/mo
+            {t.overview.countsDownDaily} ·{' '}
+            <PrivacyValue className="font-medium whitespace-nowrap text-ink-primary">
+              {formatCompactCurrency(debtTotals.monthlyBurn, currency, lang)}
+              {t.common.perMonth}
             </PrivacyValue>
           </p>
         </div>
@@ -196,24 +224,26 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
-              Total wealth
+              {t.overview.totalWealth}
             </h2>
             <p className="mt-0.5 text-[12px] text-ink-muted">
-              Closed month-end carryover with live current month
+              {t.overview.totalWealthChartSubtitle}
             </p>
           </div>
           <RangePills
             value={insightsRange}
             onChange={setInsightsRange}
-            ariaLabel="Total wealth chart range"
+            ariaLabel={t.overview.totalWealthRangeAria}
           />
         </div>
 
         {snapshots.length === 0 || wealthSeries.length === 0 ? (
           <div className="mt-5 flex h-[240px] flex-col items-center justify-center rounded-xl border border-dashed border-border-hairline px-6 text-center md:h-[280px]">
-            <p className="text-[14px] font-medium text-ink-primary">No wealth snapshots yet</p>
+            <p className="text-[14px] font-medium text-ink-primary">
+              {t.overview.noSnapshotsTitle}
+            </p>
             <p className="mt-1 max-w-[360px] text-[12px] text-ink-muted">
-              Add an account and record your first balance to see total wealth over time.
+              {t.overview.noSnapshotsDesc}
             </p>
             {accounts.length === 0 && onOpenAddAccount ? (
               <button
@@ -222,7 +252,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                Add your first account
+                {t.overview.addFirstAccount}
               </button>
             ) : accounts.length > 0 && onOpenBulkUpdate ? (
               <button
@@ -231,7 +261,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
               >
                 <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                Update balances
+                {t.shell.updateBalances}
               </button>
             ) : null}
           </div>
@@ -245,43 +275,43 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                 <CartesianGrid
                   horizontal
                   vertical={false}
-                  stroke="#ECEEF2"
+                  stroke={chart.gridStroke}
                   strokeDasharray="0"
                 />
                 <XAxis
                   dataKey="month"
-                  tickFormatter={formatYearMonthShort}
+                  tickFormatter={(v: string) => formatYearMonthShort(v, lang)}
                   axisLine={false}
                   tickLine={false}
-                  tick={{ fill: '#6B7280', fontSize: 12 }}
+                  tick={{ fill: chart.tickFill, fontSize: 12 }}
                   dy={8}
                 />
                 <YAxis
-                  tickFormatter={(v: number) => formatCompactIDR(v)}
+                  tickFormatter={(v: number) => formatCompactCurrency(v, currency, lang)}
                   axisLine={false}
                   tickLine={false}
                   width={76}
-                  tick={{ fill: '#6B7280', fontSize: 12 }}
+                  tick={{ fill: chart.tickFill, fontSize: 12 }}
                 />
                 <Tooltip
-                  content={<WealthTooltip />}
-                  cursor={{ stroke: '#E6E8EC', strokeWidth: 1 }}
+                  content={<WealthTooltip currency={currency} lang={lang} t={t} />}
+                  cursor={{ stroke: chart.cursorStroke, strokeWidth: 1 }}
                 />
                 <Line
                   type="monotone"
                   dataKey="total"
-                  name="Total wealth"
-                  stroke="#1F2937"
+                  name={t.overview.totalWealth}
+                  stroke={chart.totalLine}
                   strokeWidth={2}
                   dot={
                     wealthSeries.length === 1
-                      ? { r: 4, fill: '#1F2937', stroke: '#FFFFFF', strokeWidth: 2 }
+                      ? { r: 4, fill: chart.totalLine, stroke: chart.dotRingStroke, strokeWidth: 2 }
                       : false
                   }
                   activeDot={{
                     r: 4,
-                    fill: '#1F2937',
-                    stroke: '#FFFFFF',
+                    fill: chart.totalLine,
+                    stroke: chart.dotRingStroke,
                     strokeWidth: 2,
                   }}
                 />
@@ -297,21 +327,21 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         <section className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
           <div className="flex items-center justify-between gap-2 pb-4">
             <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
-              Accounts by liquidity
+              {t.overview.accountsByLiquidity}
             </h2>
             <button
               type="button"
               onClick={() => setActiveTab('wealth')}
               className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-[12px] font-medium text-ink-muted hover:bg-canvas hover:text-ink-primary"
             >
-              <span>View all</span>
+              <span>{t.common.viewAll}</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
 
           {accounts.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border-hairline p-6 text-center">
-              <p className="text-[13px] text-ink-muted">No accounts added yet.</p>
+              <p className="text-[13px] text-ink-muted">{t.overview.noAccountsYet}</p>
               {onOpenAddAccount && (
                 <button
                   type="button"
@@ -319,7 +349,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  Add your first account
+                  {t.overview.addFirstAccount}
                 </button>
               )}
             </div>
@@ -327,7 +357,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             <div className="flex flex-col divide-y divide-border-hairline">
               {LIQUIDITY_TIERS.map((tier) => {
                 const tierSummary = summary.byTier[tier];
-                const meta = TIER_META[tier];
+                const meta = getTierMeta(tier, lang);
                 return (
                   <div key={tier} className="py-3.5 first:pt-0 last:pb-0">
                     <div className="flex items-center justify-between gap-2">
@@ -339,13 +369,15 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                         />
                         {meta.label}
                       </span>
-                      <span className="text-[13px] font-semibold text-ink-primary">
-                        <PrivacyValue>{formatIDR(tierSummary.total)}</PrivacyValue>
+                      <span className="text-[13px] font-semibold whitespace-nowrap text-ink-primary tabular-nums">
+                        <PrivacyValue>{formatCurrency(tierSummary.total, currency, lang)}</PrivacyValue>
                       </span>
                     </div>
 
                     {tierSummary.topAccounts.length === 0 ? (
-                      <p className="mt-2 pl-4.5 text-[12px] text-ink-muted">No accounts yet</p>
+                      <p className="mt-2 pl-4.5 text-[12px] text-ink-muted">
+                        {t.overview.noAccountsInTier}
+                      </p>
                     ) : (
                       <ul className="mt-2 space-y-1.5 pl-4.5">
                         {tierSummary.topAccounts.map((view) => (
@@ -356,8 +388,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                             <span className="min-w-0 truncate text-ink-muted">
                               {view.account.name}
                             </span>
-                            <span className="shrink-0 font-medium text-ink-primary">
-                              <PrivacyValue>{formatIDR(view.balance)}</PrivacyValue>
+                            <span className="shrink-0 font-medium whitespace-nowrap text-ink-primary tabular-nums">
+                              <PrivacyValue>{formatCurrency(view.balance, currency, lang)}</PrivacyValue>
                             </span>
                           </li>
                         ))}
@@ -366,8 +398,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
 
                     {tierSummary.hiddenCount > 0 && (
                       <p className="mt-1.5 pl-4.5 text-[12px] font-medium text-ink-muted tabular-nums">
-                        +{tierSummary.hiddenCount} more{' '}
-                        {tierSummary.hiddenCount === 1 ? 'account' : 'accounts'}
+                        {t.overview.moreAccounts(tierSummary.hiddenCount)}
                       </p>
                     )}
                   </div>
@@ -382,10 +413,10 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           <div className="flex items-center justify-between gap-2 pb-4">
             <div>
               <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
-                Self-debt
+                {t.overview.selfDebtCardTitle}
               </h2>
               <p className="mt-0.5 text-[12px] text-ink-muted">
-                Top items by monthly burn (30-day equivalent)
+                {t.overview.selfDebtCardSubtitle}
               </p>
             </div>
             <button
@@ -393,14 +424,14 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               onClick={() => setActiveTab('self_debt')}
               className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-[12px] font-medium text-ink-muted hover:bg-canvas hover:text-ink-primary"
             >
-              <span>View all</span>
+              <span>{t.common.viewAll}</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
 
           {debtPreview.topItems.length === 0 ? (
             <div className="flex flex-1 flex-col items-center justify-center rounded-xl border border-dashed border-border-hairline p-6 text-center">
-              <p className="text-[13px] text-ink-muted">No active self-debt items yet.</p>
+              <p className="text-[13px] text-ink-muted">{t.overview.noActiveDebtYet}</p>
               {onOpenAddPurchase && (
                 <button
                   type="button"
@@ -408,7 +439,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                   className="mt-3 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
                 >
                   <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                  Add your first purchase
+                  {t.overview.addFirstPurchase}
                 </button>
               )}
             </div>
@@ -422,9 +453,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                       <span className="min-w-0 truncate text-[14px] font-medium text-ink-primary">
                         {view.item.name}
                       </span>
-                      <span className="shrink-0 text-[13px] font-semibold text-ink-primary">
-                        <PrivacyValue>{formatIDR(view.monthlyBurn)}</PrivacyValue>
-                        <span className="font-normal text-ink-muted">/mo</span>
+                      <span className="shrink-0 text-[13px] font-semibold whitespace-nowrap text-ink-primary tabular-nums">
+                        <PrivacyValue>{formatCurrency(view.monthlyBurn, currency, lang)}</PrivacyValue>
+                        <span className="font-normal text-ink-muted">{t.common.perMonth}</span>
                       </span>
                     </div>
                     <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-canvas">
@@ -434,9 +465,11 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                       />
                     </div>
                     <div className="mt-1.5 flex items-center justify-between gap-2 text-[12px] text-ink-muted tabular-nums">
-                      <span>{formatPercent(view.paidOffPercent)} paid off</span>
+                      <span>
+                        {t.overview.paidOffPercent(formatPercent(view.paidOffPercent, 1, lang))}
+                      </span>
                       <span className="font-medium text-ink-primary">
-                        {view.remainingMonthsLabel}
+                        {formatRemainingMonthsLabel(view.remainingDays, lang)}
                       </span>
                     </div>
                   </li>
@@ -446,9 +479,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           )}
 
           {debtPreview.hiddenCount > 0 && (
-            <p className="mt-3 pt-3 border-t border-border-hairline text-[12px] font-medium text-ink-muted tabular-nums">
-              +{debtPreview.hiddenCount} more{' '}
-              {debtPreview.hiddenCount === 1 ? 'item' : 'items'}
+            <p className="mt-3 border-t border-border-hairline pt-3 text-[12px] font-medium text-ink-muted tabular-nums">
+              {t.overview.moreItems(debtPreview.hiddenCount)}
             </p>
           )}
         </section>

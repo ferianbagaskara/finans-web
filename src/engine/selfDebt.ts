@@ -1,3 +1,4 @@
+import { roundTo2 } from './currency';
 import { diffDays, listYearMonths, monthEvalDate, toYearMonth } from './dates';
 import type {
   InsightsRange,
@@ -37,8 +38,8 @@ export function evaluateSelfDebtItem(
   const totalDays = Math.max(1, diffDays(item.boughtDate, item.refreshDate));
   const rawDailyBurn = item.purchasePrice / totalDays;
   const rawMonthlyBurn = rawDailyBurn * 30;
-  const dailyBurn = Math.round(rawDailyBurn);
-  const monthlyBurn = Math.round(rawMonthlyBurn);
+  const dailyBurn = roundTo2(rawDailyBurn);
+  const monthlyBurn = roundTo2(rawMonthlyBurn);
   const status = deriveSelfDebtStatus(item, asOfDate);
 
   if (status === 'closed_early') {
@@ -64,7 +65,7 @@ export function evaluateSelfDebtItem(
       remainingMonthsLabel: '0 mo',
       bonusDays: 0,
       realizedDailyCost,
-      realizedDailyCostRounded: Math.round(realizedDailyCost),
+      realizedDailyCostRounded: roundTo2(realizedDailyCost),
     };
   }
 
@@ -91,7 +92,7 @@ export function evaluateSelfDebtItem(
 
   const elapsedDays = clamp(diffDays(item.boughtDate, asOfDate), 0, totalDays);
   const remainingDays = Math.max(0, totalDays - elapsedDays);
-  const remainingAmount = Math.round(
+  const remainingAmount = roundTo2(
     item.purchasePrice * (remainingDays / totalDays),
   );
   const paidOffPercent = (elapsedDays / totalDays) * 100;
@@ -173,12 +174,12 @@ export function computeSelfDebtTotals(
     activeCount,
     paidOffCount,
     closedEarlyCount,
-    remainingSelfDebt,
-    activePurchaseValue,
+    remainingSelfDebt: roundTo2(remainingSelfDebt),
+    activePurchaseValue: roundTo2(activePurchaseValue),
     rawDailyBurnTotal,
     rawMonthlyBurnTotal,
-    dailyBurn: Math.round(rawDailyBurnTotal),
-    monthlyBurn: Math.round(rawMonthlyBurnTotal),
+    dailyBurn: roundTo2(rawDailyBurnTotal),
+    monthlyBurn: roundTo2(rawMonthlyBurnTotal),
   };
 }
 
@@ -272,7 +273,7 @@ export function computeSelfDebtHistory(
     return {
       month,
       asOfDate,
-      monthlyBurn: Math.round(rawMonthlySum),
+      monthlyBurn: roundTo2(rawMonthlySum),
       activeItemCount,
     };
   });

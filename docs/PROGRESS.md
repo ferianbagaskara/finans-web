@@ -1,10 +1,10 @@
 # FINANS — Build Progress
 
 **Repository:** `ferianbagaskara/finans-web` (`https://ferianbagaskara.github.io/finans-web/`)
-**Current Phase:** Phase 6 — Pre-Release Simplification, Optimization & Security Audit (Complete)
+**Current Phase:** Phase 9 — Single-Currency-Per-File & 2-Decimal Precision (Complete)
 **Stack:** Archetype 1 (React 19 + TS + Vite 6 + Tailwind v4 + Zustand + Recharts v3 + Radix Dialog + Zod + idb-keyval + Vitest)
 **License:** MIT (commercial-safe permissive deps only)
-**Last Updated:** 2026-12-23
+**Last Updated:** 2026-12-24
 
 ## Milestones
 - [x] **Phase 1: Scaffold & Pure Math Engine**
@@ -47,9 +47,24 @@
   - [x] Lazy-loaded workspace shell, 4 tabs, and Radix drawers/modals in `src/App.tsx`; split vendor chunks via `manualChunks` in `vite.config.ts` (entry `61.27 kB`, zero `> 500 kB` warnings)
   - [x] Generated raster PWA PNG icons (`pwa-192x192.png`, `pwa-512x512.png`, `pwa-maskable-512x512.png`, `apple-touch-icon.png`) and wired into `index.html` & `vite.config.ts`
   - [x] Upgraded `zod` to `^4.6.7` (`npm audit --omit=dev`: 0 vulnerabilities), added 10 MB file-size cap + prototype-pollution stripping + numeric bounds in `schema.ts`, hardened CSP, and added CSV formula-injection protection + tests
+- [x] **Phase 7: Light / Dark Mode & UX Polish**
+  - [x] Added `+ Add account` Marigold CTA, per-tier `+ Add` triggers, `BulkUpdateDrawer` quick-add sync, and `Self-Debt` header block
+  - [x] Added `src/lib/theme.ts`, `src/store/useThemeStore.ts`, `ThemeToggleButton`, and pre-mount `initTheme()` in `src/main.tsx` (`finans-theme` in `localStorage`, zero inline scripts in `index.html`)
+  - [x] Configured Tailwind v4 `@custom-variant dark` and `.dark` semantic token overrides in `src/styles/index.css` keeping `#111111` ink on bright fills
+  - [x] Adapted `FinansLogo`, `ConnectionGate`, `AppShell`, banners, toasts, Radix overlays, and all 5 Recharts v3 charts for Light/Dark contrast
+- [x] **Phase 8: EN / ID Language Switching & Locale Formatting**
+  - [x] Added zero-dependency typed i18n (`src/i18n/{en,id,index}.ts`), `useLanguageStore`, `LanguageToggleButton`, and pre-mount `initLanguage()` (`finans-lang` in `localStorage`)
+  - [x] Replaced `Easy Finance` with `Financial with Luck` (`en`) / `Finansial Tanpa Sial` (`id`); preserved `Overview`, `Wealth`, `Self-Debt`, `Insights`, and `Full-Liquid`, `Semi-Liquid`, `Non-Liquid`
+  - [x] Added `en-US` / `id-ID` locale-matched formatting, `formatRemainingMonthsLabel`, and locale-aware IDR input parsing/live formatting across all drawers/modals/pages
+  - [x] Updated `AGENTS.md`, `docs/PRD.md`, `README.md`, and added `src/i18n/i18n.test.ts` + extended format/input tests
+- [x] **Phase 9: Single-Currency-Per-File & 2-Decimal Precision**
+  - [x] Added `src/engine/currency.ts` (8 currencies, `roundTo2`); optional `meta.currency` defaulting to `'IDR'` in `schemaVersion: 1`
+  - [x] Updated `selfDebt.ts` to sum unrounded burns and round once to 2 decimals; preserved currency in `conflictGuard.ts` & `useFinansStore.ts`
+  - [x] Added 2-decimal `formatCurrency` & in-progress decimal input helpers; updated CSV exports with `currency` column
+  - [x] Added currency selectors in `ConnectionGate` & `DataExportsModal`, width/font polish across KPIs & 7-col table, and synced `README.md` & `docs/PRD.md`
 
 ## Verification Snapshot
 - `npm run typecheck`: pass (`tsc --noEmit`, 0 errors)
-- `npm test`: pass (13 test files, 73 tests passed)
-- `npm run build`: pass (`vite build`, 58 PWA precache entries, 1296.21 KiB, entry `index.js` `61.27 kB` / `18.47 kB` gzip)
+- `npm test`: pass (15 test files, 91 tests passed)
+- `npm run build`: pass (`vite build`, 58 PWA precache entries, 1344.51 KiB, entry `index.js` `96.95 kB` / `28.87 kB` gzip)
 - `npm audit --omit=dev`: 0 vulnerabilities

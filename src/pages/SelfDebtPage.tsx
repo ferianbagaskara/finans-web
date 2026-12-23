@@ -1,11 +1,18 @@
 import React, { useMemo, useState } from 'react';
 import { Pencil, Plus, RotateCcw } from 'lucide-react';
+import { DEFAULT_CURRENCY, roundTo2 } from '../engine/currency';
 import { todayISODate } from '../engine/dates';
 import { computeSelfDebtTotals, evaluateSelfDebtItems } from '../engine/selfDebt';
 import type { SelfDebtItem, SelfDebtStatus } from '../engine/types';
 import { PrivacyValue } from '../components/PrivacyValue';
-import { formatIDR, formatPercent, formatShortDate } from '../lib/format';
+import {
+  formatCurrency,
+  formatPercent,
+  formatRemainingMonthsLabel,
+  formatShortDate,
+} from '../lib/format';
 import { useFinansStore } from '../store/useFinansStore';
+import { useI18n } from '../store/useLanguageStore';
 
 interface SelfDebtPageProps {
   onOpenAddPurchase?: () => void;
@@ -16,7 +23,9 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
   onOpenAddPurchase,
   onEditPurchase,
 }) => {
+  const { lang, t } = useI18n();
   const selfDebtItems = useFinansStore((s) => s.data.selfDebtItems);
+  const currency = useFinansStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
   const reopenSelfDebt = useFinansStore((s) => s.reopenSelfDebt);
   const pushToast = useFinansStore((s) => s.pushToast);
 
@@ -61,19 +70,19 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
       rawDaily += v.rawDailyBurn;
     }
     return {
-      price,
+      price: roundTo2(price),
       remaining: 0,
-      monthlyBurn: Math.round(rawMonthly),
-      dailyBurn: Math.round(rawDaily),
+      monthlyBurn: roundTo2(rawMonthly),
+      dailyBurn: roundTo2(rawDaily),
     };
   }, [effectiveFilter, filteredViews, totals]);
 
   const handleReopen = async (itemId: string, name: string) => {
     try {
       await reopenSelfDebt(itemId);
-      pushToast(`Reopened ${name} as active.`, 'success');
+      pushToast(t.selfDebt.reopenedToast(name), 'success');
     } catch {
-      pushToast(`Could not reopen ${name}.`, 'error');
+      pushToast(t.selfDebt.reopenFailedToast(name), 'error');
     }
   };
 
@@ -83,51 +92,57 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[18px] font-semibold tracking-[-0.01em] text-ink-primary md:text-[20px]">
-            Self-Debt
+            {t.selfDebt.title}
           </h1>
-          <p className="mt-0.5 text-[12px] text-ink-muted">
-            Track cash purchases, daily payoff progress, and monthly burn.
-          </p>
+          <p className="mt-0.5 text-[12px] text-ink-muted">{t.selfDebt.subtitle}</p>
         </div>
       </div>
 
       {/* 4 Full-Amount KPI Cards */}
       <section
-        aria-label="Self-debt totals"
+        aria-label={t.selfDebt.totalsAria}
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
       >
         <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
-          <h2 className="text-[12px] font-medium text-ink-muted">Remaining self-debt</h2>
-          <p className="mt-2 text-[24px] leading-tight font-bold tracking-[-0.02em] text-ink-primary md:text-[26px]">
-            <PrivacyValue>{formatIDR(totals.remainingSelfDebt)}</PrivacyValue>
+          <h2 className="text-[12px] font-medium text-ink-muted">
+            {t.selfDebt.remainingSelfDebt}
+          </h2>
+          <p className="mt-2 text-[20px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap text-ink-primary tabular-nums sm:text-[21px] lg:text-[18px] xl:text-[22px]">
+            <PrivacyValue>
+              {formatCurrency(totals.remainingSelfDebt, currency, lang)}
+            </PrivacyValue>
           </p>
           <p className="mt-1.5 text-[12px] text-ink-muted tabular-nums">
-            {totals.activeCount} active {totals.activeCount === 1 ? 'item' : 'items'}
+            {t.selfDebt.activeItemsCount(totals.activeCount)}
           </p>
         </div>
 
         <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
-          <h2 className="text-[12px] font-medium text-ink-muted">Active purchase value</h2>
-          <p className="mt-2 text-[24px] leading-tight font-bold tracking-[-0.02em] text-ink-primary md:text-[26px]">
-            <PrivacyValue>{formatIDR(totals.activePurchaseValue)}</PrivacyValue>
+          <h2 className="text-[12px] font-medium text-ink-muted">
+            {t.selfDebt.activePurchaseValue}
+          </h2>
+          <p className="mt-2 text-[20px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap text-ink-primary tabular-nums sm:text-[21px] lg:text-[18px] xl:text-[22px]">
+            <PrivacyValue>
+              {formatCurrency(totals.activePurchaseValue, currency, lang)}
+            </PrivacyValue>
           </p>
-          <p className="mt-1.5 text-[12px] text-ink-muted">Original total price</p>
+          <p className="mt-1.5 text-[12px] text-ink-muted">{t.selfDebt.originalTotalPrice}</p>
         </div>
 
         <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
-          <h2 className="text-[12px] font-medium text-ink-muted">Monthly burn</h2>
-          <p className="mt-2 text-[24px] leading-tight font-bold tracking-[-0.02em] text-debt-walnut md:text-[26px]">
-            <PrivacyValue>{formatIDR(totals.monthlyBurn)}</PrivacyValue>
+          <h2 className="text-[12px] font-medium text-ink-muted">{t.selfDebt.monthlyBurn}</h2>
+          <p className="mt-2 text-[20px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap text-debt-walnut tabular-nums sm:text-[21px] lg:text-[18px] xl:text-[22px]">
+            <PrivacyValue>{formatCurrency(totals.monthlyBurn, currency, lang)}</PrivacyValue>
           </p>
-          <p className="mt-1.5 text-[12px] text-ink-muted">30-day equivalent</p>
+          <p className="mt-1.5 text-[12px] text-ink-muted">{t.common.thirtyDayEquivalent}</p>
         </div>
 
         <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
-          <h2 className="text-[12px] font-medium text-ink-muted">Daily burn</h2>
-          <p className="mt-2 text-[24px] leading-tight font-bold tracking-[-0.02em] text-ink-primary md:text-[26px]">
-            <PrivacyValue>{formatIDR(totals.dailyBurn)}</PrivacyValue>
+          <h2 className="text-[12px] font-medium text-ink-muted">{t.selfDebt.dailyBurn}</h2>
+          <p className="mt-2 text-[20px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap text-ink-primary tabular-nums sm:text-[21px] lg:text-[18px] xl:text-[22px]">
+            <PrivacyValue>{formatCurrency(totals.dailyBurn, currency, lang)}</PrivacyValue>
           </p>
-          <p className="mt-1.5 text-[12px] text-ink-muted">Linear daily countdown</p>
+          <p className="mt-1.5 text-[12px] text-ink-muted">{t.selfDebt.linearCountdown}</p>
         </div>
       </section>
 
@@ -136,55 +151,55 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
         <div className="flex flex-col gap-3 pb-4 md:flex-row md:items-center md:justify-between">
           <div
             role="group"
-            aria-label="Filter self-debt items"
-            className="inline-flex w-fit flex-wrap items-center gap-1 rounded-full border border-border-hairline bg-canvas p-0.5"
+            aria-label={t.selfDebt.filterAria}
+            className="inline-flex w-fit flex-wrap items-center gap-1 rounded-full border border-border-hairline bg-canvas p-0.5 dark:bg-elevated"
           >
             <button
               type="button"
               aria-pressed={effectiveFilter === 'active'}
               onClick={() => setFilter('active')}
-              className={`cursor-pointer rounded-full px-3.5 py-1.5 text-[12px] font-medium tabular-nums transition-colors ${
+              className={`cursor-pointer whitespace-nowrap rounded-full px-3.5 py-1.5 text-[12px] font-medium tabular-nums transition-colors ${
                 effectiveFilter === 'active'
-                  ? 'bg-ink-slate text-white'
+                  ? 'bg-pill-active text-pill-active-ink'
                   : 'text-ink-muted hover:text-ink-primary'
               }`}
             >
-              Active debt ({totals.activeCount})
+              {t.selfDebt.filterActive(totals.activeCount)}
             </button>
             <button
               type="button"
               aria-pressed={effectiveFilter === 'paid_off'}
               onClick={() => setFilter('paid_off')}
-              className={`cursor-pointer rounded-full px-3.5 py-1.5 text-[12px] font-medium tabular-nums transition-colors ${
+              className={`cursor-pointer whitespace-nowrap rounded-full px-3.5 py-1.5 text-[12px] font-medium tabular-nums transition-colors ${
                 effectiveFilter === 'paid_off'
-                  ? 'bg-ink-slate text-white'
+                  ? 'bg-pill-active text-pill-active-ink'
                   : 'text-ink-muted hover:text-ink-primary'
               }`}
             >
-              Paid off ({totals.paidOffCount})
+              {t.selfDebt.filterPaidOff(totals.paidOffCount)}
             </button>
             {totals.closedEarlyCount > 0 && (
               <button
                 type="button"
                 aria-pressed={effectiveFilter === 'closed_early'}
                 onClick={() => setFilter('closed_early')}
-                className={`cursor-pointer rounded-full px-3.5 py-1.5 text-[12px] font-medium tabular-nums transition-colors ${
+                className={`cursor-pointer whitespace-nowrap rounded-full px-3.5 py-1.5 text-[12px] font-medium tabular-nums transition-colors ${
                   effectiveFilter === 'closed_early'
-                    ? 'bg-ink-slate text-white'
+                    ? 'bg-pill-active text-pill-active-ink'
                     : 'text-ink-muted hover:text-ink-primary'
                 }`}
               >
-                Closed early ({totals.closedEarlyCount})
+                {t.selfDebt.filterClosedEarly(totals.closedEarlyCount)}
               </button>
             )}
           </div>
 
           <p className="inline-flex items-center gap-2 text-[12px] font-medium text-ink-muted">
             <span
-              className="h-2 w-2 rounded-full bg-debt-walnut"
+              className="h-2 w-2 shrink-0 rounded-full bg-debt-walnut"
               aria-hidden="true"
             />
-            Counts down automatically every day
+            {t.selfDebt.autoCountdown}
           </p>
         </div>
 
@@ -192,15 +207,15 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
           <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border-hairline p-8 text-center">
             <p className="text-[13px] font-medium text-ink-primary">
               {effectiveFilter === 'active'
-                ? 'No active self-debt purchases yet.'
+                ? t.selfDebt.emptyActiveTitle
                 : effectiveFilter === 'paid_off'
-                  ? 'No paid off purchases yet.'
-                  : 'No closed early purchases.'}
+                  ? t.selfDebt.emptyPaidOffTitle
+                  : t.selfDebt.emptyClosedEarlyTitle}
             </p>
             {effectiveFilter === 'active' && (
               <>
                 <p className="mt-1 max-w-[360px] text-[12px] text-ink-muted">
-                  Track cash purchases that count down automatically every day.
+                  {t.selfDebt.emptyActiveDesc}
                 </p>
                 {onOpenAddPurchase && (
                   <button
@@ -209,7 +224,7 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
                     className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-surface px-4 py-2 text-[12px] font-semibold text-ink-primary transition-colors hover:bg-canvas"
                   >
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                    Add your first purchase
+                    {t.selfDebt.addFirstPurchase}
                   </button>
                 )}
               </>
@@ -219,41 +234,41 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
           <>
             {/* Desktop 7-Column Full-Amount Table */}
             <div className="hidden overflow-x-auto rounded-xl border border-border-hairline md:block">
-              <table className="w-full border-collapse text-left text-[13px]">
+              <table className="w-full border-collapse text-left text-[12px] xl:text-[13px]">
                 <thead>
                   <tr className="border-b border-border-hairline bg-canvas text-[11px] font-medium text-ink-muted">
-                    <th scope="col" className="px-4 py-2.5 font-medium">
-                      Item
+                    <th scope="col" className="px-3.5 py-2.5 font-medium xl:px-4">
+                      {t.selfDebt.colItem}
                     </th>
-                    <th scope="col" className="px-3 py-2.5 font-medium whitespace-nowrap">
-                      Bought date
-                    </th>
-                    <th
-                      scope="col"
-                      className="px-3 py-2.5 text-right font-medium whitespace-nowrap"
-                    >
-                      Price
+                    <th scope="col" className="px-2.5 py-2.5 font-medium whitespace-nowrap xl:px-3">
+                      {t.selfDebt.colBoughtDate}
                     </th>
                     <th
                       scope="col"
-                      className="px-3 py-2.5 text-right font-medium whitespace-nowrap"
+                      className="px-2.5 py-2.5 text-right font-medium whitespace-nowrap xl:px-3"
                     >
-                      Remaining
+                      {t.selfDebt.colPrice}
                     </th>
                     <th
                       scope="col"
-                      className="px-3 py-2.5 text-right font-medium whitespace-nowrap"
+                      className="px-2.5 py-2.5 text-right font-medium whitespace-nowrap xl:px-3"
                     >
-                      Monthly burn
+                      {t.selfDebt.colRemaining}
                     </th>
                     <th
                       scope="col"
-                      className="px-3 py-2.5 text-right font-medium whitespace-nowrap"
+                      className="px-2.5 py-2.5 text-right font-medium whitespace-nowrap xl:px-3"
                     >
-                      Daily burn
+                      {t.selfDebt.colMonthlyBurn}
                     </th>
-                    <th scope="col" className="min-w-[190px] px-4 py-2.5 font-medium">
-                      Progress
+                    <th
+                      scope="col"
+                      className="px-2.5 py-2.5 text-right font-medium whitespace-nowrap xl:px-3"
+                    >
+                      {t.selfDebt.colDailyBurn}
+                    </th>
+                    <th scope="col" className="min-w-[180px] px-3.5 py-2.5 font-medium xl:min-w-[200px] xl:px-4">
+                      {t.selfDebt.colProgress}
                     </th>
                   </tr>
                 </thead>
@@ -262,7 +277,7 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
                     const clampedPct = Math.max(0, Math.min(100, view.paidOffPercent));
                     return (
                       <tr key={view.item.id} className="hover:bg-canvas/50">
-                        <td className="px-4 py-3">
+                        <td className="px-3.5 py-3 xl:px-4">
                           {onEditPurchase ? (
                             <button
                               type="button"
@@ -282,22 +297,30 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
                             <p className="text-[11px] text-ink-muted">{view.item.category}</p>
                           )}
                         </td>
-                        <td className="px-3 py-3 text-ink-muted tabular-nums whitespace-nowrap">
-                          {formatShortDate(view.item.boughtDate)}
+                        <td className="px-2.5 py-3 text-ink-muted tabular-nums whitespace-nowrap xl:px-3">
+                          {formatShortDate(view.item.boughtDate, lang)}
                         </td>
-                        <td className="px-3 py-3 text-right text-ink-primary tabular-nums whitespace-nowrap">
-                          <PrivacyValue>{formatIDR(view.item.purchasePrice)}</PrivacyValue>
+                        <td className="px-2.5 py-3 text-right text-ink-primary tabular-nums whitespace-nowrap xl:px-3">
+                          <PrivacyValue>
+                            {formatCurrency(view.item.purchasePrice, currency, lang)}
+                          </PrivacyValue>
                         </td>
-                        <td className="px-3 py-3 text-right font-medium text-ink-primary tabular-nums whitespace-nowrap">
-                          <PrivacyValue>{formatIDR(view.remainingAmount)}</PrivacyValue>
+                        <td className="px-2.5 py-3 text-right font-medium text-ink-primary tabular-nums whitespace-nowrap xl:px-3">
+                          <PrivacyValue>
+                            {formatCurrency(view.remainingAmount, currency, lang)}
+                          </PrivacyValue>
                         </td>
-                        <td className="px-3 py-3 text-right font-medium text-debt-walnut tabular-nums whitespace-nowrap">
-                          <PrivacyValue>{formatIDR(view.monthlyBurn)}</PrivacyValue>
+                        <td className="px-2.5 py-3 text-right font-medium text-debt-walnut tabular-nums whitespace-nowrap xl:px-3">
+                          <PrivacyValue>
+                            {formatCurrency(view.monthlyBurn, currency, lang)}
+                          </PrivacyValue>
                         </td>
-                        <td className="px-3 py-3 text-right text-ink-muted tabular-nums whitespace-nowrap">
-                          <PrivacyValue>{formatIDR(view.dailyBurn)}</PrivacyValue>
+                        <td className="px-2.5 py-3 text-right text-ink-muted tabular-nums whitespace-nowrap xl:px-3">
+                          <PrivacyValue>
+                            {formatCurrency(view.dailyBurn, currency, lang)}
+                          </PrivacyValue>
                         </td>
-                        <td className="px-4 py-3">
+                        <td className="px-3.5 py-3 xl:px-4">
                           {view.status === 'active' && (
                             <div>
                               <div className="h-1.5 w-full overflow-hidden rounded-full bg-canvas">
@@ -307,9 +330,13 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
                                 />
                               </div>
                               <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-ink-muted tabular-nums">
-                                <span>{formatPercent(view.paidOffPercent)} paid off</span>
-                                <span className="font-medium text-ink-primary">
-                                  {view.remainingMonthsLabel}
+                                <span className="whitespace-nowrap">
+                                  {t.selfDebt.paidOffPercent(
+                                    formatPercent(view.paidOffPercent, 1, lang),
+                                  )}
+                                </span>
+                                <span className="font-medium whitespace-nowrap text-ink-primary">
+                                  {formatRemainingMonthsLabel(view.remainingDays, lang)}
                                 </span>
                               </div>
                             </div>
@@ -317,12 +344,12 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
 
                           {view.status === 'paid_off' && (
                             <div className="flex flex-wrap items-center gap-2">
-                              <span className="inline-flex rounded-full bg-[#DCFCE7] px-2.5 py-0.5 text-[11px] font-semibold text-[#065F46]">
-                                Paid off
+                              <span className="inline-flex rounded-full bg-badge-up-bg px-2.5 py-0.5 text-[11px] font-semibold text-badge-up-ink">
+                                {t.selfDebt.paidOff}
                               </span>
                               {view.bonusDays > 0 && (
                                 <span className="text-[11px] text-ink-muted tabular-nums">
-                                  +{view.bonusDays} bonus d
+                                  {t.selfDebt.bonusDaysShort(view.bonusDays)}
                                 </span>
                               )}
                             </div>
@@ -330,24 +357,31 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
 
                           {view.status === 'closed_early' && (
                             <div className="flex flex-col gap-1">
-                              <div className="flex items-center justify-between gap-2">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="text-[11px] font-medium text-ink-muted tabular-nums">
-                                  Closed {formatShortDate(view.item.closedEarlyDate ?? null)}
+                                  {t.selfDebt.closedOn(
+                                    formatShortDate(view.item.closedEarlyDate ?? null, lang),
+                                  )}
                                 </span>
                                 <button
                                   type="button"
                                   onClick={() => handleReopen(view.item.id, view.item.name)}
-                                  className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border-hairline bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-primary hover:bg-canvas"
+                                  className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full border border-border-hairline bg-surface px-2 py-0.5 text-[11px] font-medium text-ink-primary hover:bg-canvas"
                                 >
                                   <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                                  Reopen as active
+                                  {t.selfDebt.reopenAsActive}
                                 </button>
                               </div>
                               {view.realizedDailyCostRounded !== null && (
                                 <span className="text-[11px] text-ink-muted tabular-nums">
-                                  Realized:{' '}
-                                  <PrivacyValue className="font-medium text-ink-primary">
-                                    {formatIDR(view.realizedDailyCostRounded)}/day
+                                  {t.selfDebt.realized}:{' '}
+                                  <PrivacyValue className="font-medium whitespace-nowrap text-ink-primary">
+                                    {formatCurrency(
+                                      view.realizedDailyCostRounded,
+                                      currency,
+                                      lang,
+                                    )}
+                                    {t.common.perDay}
                                   </PrivacyValue>
                                 </span>
                               )}
@@ -360,23 +394,31 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
                 </tbody>
                 <tfoot>
                   <tr className="border-t border-border-hairline bg-canvas/60 font-semibold text-ink-primary">
-                    <td className="px-4 py-2.5" colSpan={2}>
-                      Total ({filteredViews.length})
+                    <td className="px-3.5 py-2.5 xl:px-4" colSpan={2}>
+                      {t.selfDebt.totalCount(filteredViews.length)}
                     </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums whitespace-nowrap">
-                      <PrivacyValue>{formatIDR(filteredTotals.price)}</PrivacyValue>
+                    <td className="px-2.5 py-2.5 text-right tabular-nums whitespace-nowrap xl:px-3">
+                      <PrivacyValue>
+                        {formatCurrency(filteredTotals.price, currency, lang)}
+                      </PrivacyValue>
                     </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums whitespace-nowrap">
-                      <PrivacyValue>{formatIDR(filteredTotals.remaining)}</PrivacyValue>
+                    <td className="px-2.5 py-2.5 text-right tabular-nums whitespace-nowrap xl:px-3">
+                      <PrivacyValue>
+                        {formatCurrency(filteredTotals.remaining, currency, lang)}
+                      </PrivacyValue>
                     </td>
-                    <td className="px-3 py-2.5 text-right text-debt-walnut tabular-nums whitespace-nowrap">
-                      <PrivacyValue>{formatIDR(filteredTotals.monthlyBurn)}</PrivacyValue>
+                    <td className="px-2.5 py-2.5 text-right text-debt-walnut tabular-nums whitespace-nowrap xl:px-3">
+                      <PrivacyValue>
+                        {formatCurrency(filteredTotals.monthlyBurn, currency, lang)}
+                      </PrivacyValue>
                     </td>
-                    <td className="px-3 py-2.5 text-right tabular-nums whitespace-nowrap">
-                      <PrivacyValue>{formatIDR(filteredTotals.dailyBurn)}</PrivacyValue>
+                    <td className="px-2.5 py-2.5 text-right tabular-nums whitespace-nowrap xl:px-3">
+                      <PrivacyValue>
+                        {formatCurrency(filteredTotals.dailyBurn, currency, lang)}
+                      </PrivacyValue>
                     </td>
-                    <td className="px-4 py-2.5 text-[11px] font-medium text-ink-muted">
-                      {effectiveFilter === 'active' ? '30-day equivalent' : '—'}
+                    <td className="px-3.5 py-2.5 text-[11px] font-medium text-ink-muted xl:px-4">
+                      {effectiveFilter === 'active' ? t.common.thirtyDayEquivalent : '—'}
                     </td>
                   </tr>
                 </tfoot>
@@ -409,44 +451,52 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
                           </h3>
                         )}
                         <p className="mt-0.5 text-[12px] text-ink-muted tabular-nums">
-                          Bought {formatShortDate(view.item.boughtDate)}
+                          {t.selfDebt.boughtOn(formatShortDate(view.item.boughtDate, lang))}
                         </p>
                       </div>
                       {view.status === 'paid_off' && (
-                        <span className="shrink-0 rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[11px] font-semibold text-[#065F46]">
-                          Paid off
+                        <span className="shrink-0 rounded-full bg-badge-up-bg px-2 py-0.5 text-[11px] font-semibold text-badge-up-ink">
+                          {t.selfDebt.paidOff}
                         </span>
                       )}
                       {view.status === 'active' && (
-                        <span className="shrink-0 text-[12px] font-semibold text-ink-primary tabular-nums">
-                          {view.remainingMonthsLabel}
+                        <span className="shrink-0 text-[12px] font-semibold whitespace-nowrap text-ink-primary tabular-nums">
+                          {formatRemainingMonthsLabel(view.remainingDays, lang)}
                         </span>
                       )}
                     </div>
 
                     <div className="mt-3 grid grid-cols-2 gap-2.5 text-[12px]">
                       <div>
-                        <p className="text-ink-muted">Price</p>
-                        <p className="font-medium text-ink-primary">
-                          <PrivacyValue>{formatIDR(view.item.purchasePrice)}</PrivacyValue>
+                        <p className="text-ink-muted">{t.selfDebt.colPrice}</p>
+                        <p className="font-medium whitespace-nowrap text-ink-primary tabular-nums">
+                          <PrivacyValue>
+                            {formatCurrency(view.item.purchasePrice, currency, lang)}
+                          </PrivacyValue>
                         </p>
                       </div>
                       <div>
-                        <p className="text-ink-muted">Remaining</p>
-                        <p className="font-semibold text-ink-primary">
-                          <PrivacyValue>{formatIDR(view.remainingAmount)}</PrivacyValue>
+                        <p className="text-ink-muted">{t.selfDebt.colRemaining}</p>
+                        <p className="font-semibold whitespace-nowrap text-ink-primary tabular-nums">
+                          <PrivacyValue>
+                            {formatCurrency(view.remainingAmount, currency, lang)}
+                          </PrivacyValue>
                         </p>
                       </div>
                       <div>
-                        <p className="text-ink-muted">Monthly burn</p>
-                        <p className="font-semibold text-debt-walnut">
-                          <PrivacyValue>{formatIDR(view.monthlyBurn)}</PrivacyValue>
+                        <p className="text-ink-muted">{t.selfDebt.monthlyBurn}</p>
+                        <p className="font-semibold whitespace-nowrap text-debt-walnut tabular-nums">
+                          <PrivacyValue>
+                            {formatCurrency(view.monthlyBurn, currency, lang)}
+                          </PrivacyValue>
                         </p>
                       </div>
                       <div>
-                        <p className="text-ink-muted">Daily burn</p>
-                        <p className="font-medium text-ink-primary">
-                          <PrivacyValue>{formatIDR(view.dailyBurn)}</PrivacyValue>
+                        <p className="text-ink-muted">{t.selfDebt.dailyBurn}</p>
+                        <p className="font-medium whitespace-nowrap text-ink-primary tabular-nums">
+                          <PrivacyValue>
+                            {formatCurrency(view.dailyBurn, currency, lang)}
+                          </PrivacyValue>
                         </p>
                       </div>
                     </div>
@@ -460,14 +510,16 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
                           />
                         </div>
                         <p className="mt-1 text-[11px] text-ink-muted tabular-nums">
-                          {formatPercent(view.paidOffPercent)} paid off
+                          {t.selfDebt.paidOffPercent(
+                            formatPercent(view.paidOffPercent, 1, lang),
+                          )}
                         </p>
                       </div>
                     )}
 
                     {view.status === 'paid_off' && view.bonusDays > 0 && (
                       <p className="mt-2.5 text-[11px] text-ink-muted tabular-nums">
-                        +{view.bonusDays} bonus days past refresh date
+                        {t.selfDebt.bonusDaysLong(view.bonusDays)}
                       </p>
                     )}
 
@@ -476,13 +528,18 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
                         <span className="text-[11px] text-ink-muted tabular-nums">
                           {view.realizedDailyCostRounded !== null ? (
                             <>
-                              Realized{' '}
-                              <PrivacyValue className="font-medium text-ink-primary">
-                                {formatIDR(view.realizedDailyCostRounded)}/day
+                              {t.selfDebt.realized}{' '}
+                              <PrivacyValue className="font-medium whitespace-nowrap text-ink-primary">
+                                {formatCurrency(
+                                  view.realizedDailyCostRounded,
+                                  currency,
+                                  lang,
+                                )}
+                                {t.common.perDay}
                               </PrivacyValue>
                             </>
                           ) : (
-                            'Closed early'
+                            t.selfDebt.closedEarly
                           )}
                         </span>
                         <button
@@ -491,7 +548,7 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
                           className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border-hairline bg-surface px-2.5 py-1 text-[11px] font-medium text-ink-primary hover:bg-canvas"
                         >
                           <RotateCcw className="h-3 w-3" aria-hidden="true" />
-                          Reopen as active
+                          {t.selfDebt.reopenAsActive}
                         </button>
                       </div>
                     )}
@@ -501,31 +558,39 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
 
               <div className="rounded-2xl border border-border-hairline bg-canvas/70 p-4 text-[12px]">
                 <p className="font-semibold text-ink-primary">
-                  Total ({filteredViews.length})
+                  {t.selfDebt.totalCount(filteredViews.length)}
                 </p>
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <div>
-                    <p className="text-ink-muted">Price</p>
-                    <p className="font-semibold text-ink-primary">
-                      <PrivacyValue>{formatIDR(filteredTotals.price)}</PrivacyValue>
+                    <p className="text-ink-muted">{t.selfDebt.colPrice}</p>
+                    <p className="font-semibold whitespace-nowrap text-ink-primary tabular-nums">
+                      <PrivacyValue>
+                        {formatCurrency(filteredTotals.price, currency, lang)}
+                      </PrivacyValue>
                     </p>
                   </div>
                   <div>
-                    <p className="text-ink-muted">Remaining</p>
-                    <p className="font-semibold text-ink-primary">
-                      <PrivacyValue>{formatIDR(filteredTotals.remaining)}</PrivacyValue>
+                    <p className="text-ink-muted">{t.selfDebt.colRemaining}</p>
+                    <p className="font-semibold whitespace-nowrap text-ink-primary tabular-nums">
+                      <PrivacyValue>
+                        {formatCurrency(filteredTotals.remaining, currency, lang)}
+                      </PrivacyValue>
                     </p>
                   </div>
                   <div>
-                    <p className="text-ink-muted">Monthly burn</p>
-                    <p className="font-semibold text-debt-walnut">
-                      <PrivacyValue>{formatIDR(filteredTotals.monthlyBurn)}</PrivacyValue>
+                    <p className="text-ink-muted">{t.selfDebt.monthlyBurn}</p>
+                    <p className="font-semibold whitespace-nowrap text-debt-walnut tabular-nums">
+                      <PrivacyValue>
+                        {formatCurrency(filteredTotals.monthlyBurn, currency, lang)}
+                      </PrivacyValue>
                     </p>
                   </div>
                   <div>
-                    <p className="text-ink-muted">Daily burn</p>
-                    <p className="font-semibold text-ink-primary">
-                      <PrivacyValue>{formatIDR(filteredTotals.dailyBurn)}</PrivacyValue>
+                    <p className="text-ink-muted">{t.selfDebt.dailyBurn}</p>
+                    <p className="font-semibold whitespace-nowrap text-ink-primary tabular-nums">
+                      <PrivacyValue>
+                        {formatCurrency(filteredTotals.dailyBurn, currency, lang)}
+                      </PrivacyValue>
                     </p>
                   </div>
                 </div>

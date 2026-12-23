@@ -1,3 +1,4 @@
+import { DEFAULT_CURRENCY } from '../engine/currency';
 import type { FinansData, FinansMeta } from '../engine/types';
 
 export const DEFAULT_TIMESTAMP_JITTER_MS = 2_000;
@@ -165,7 +166,7 @@ export function nextMeta(
     ...currentMeta,
     revision: currentMeta.revision + 1,
     updatedAt: nowIso,
-    currency: 'IDR',
+    currency: currentMeta.currency ?? DEFAULT_CURRENCY,
   };
 }
 

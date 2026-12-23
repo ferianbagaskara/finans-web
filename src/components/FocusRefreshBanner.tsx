@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
 import { useFinansStore } from '../store/useFinansStore';
+import { useI18n } from '../store/useLanguageStore';
 
 export const FocusRefreshBanner: React.FC = () => {
+  const { t } = useI18n();
   const newerDiskFile = useFinansStore((s) => s.newerDiskFile);
   const conflict = useFinansStore((s) => s.conflict);
   const fileName = useFinansStore((s) => s.fileName);
@@ -19,7 +21,7 @@ export const FocusRefreshBanner: React.FC = () => {
     try {
       await reloadFromDisk();
     } catch {
-      pushToast('Could not reload file from disk.', 'error');
+      pushToast(t.banners.reloadFailed, 'error');
     } finally {
       setReloading(false);
     }
@@ -35,9 +37,9 @@ export const FocusRefreshBanner: React.FC = () => {
           className="h-2 w-2 rounded-full bg-tier-full-line"
           aria-hidden="true"
         />
-        <span className="font-medium">Newer file detected</span>
+        <span className="font-medium">{t.banners.newerFileDetected}</span>
         <span className="text-ink-muted tabular-nums">
-          ({fileName}, rev {newerDiskFile.diskMeta.revision})
+          {t.banners.newerFileMeta(fileName, newerDiskFile.diskMeta.revision)}
         </span>
       </div>
       <div className="flex items-center gap-2">
@@ -45,15 +47,15 @@ export const FocusRefreshBanner: React.FC = () => {
           type="button"
           disabled={reloading}
           onClick={handleReload}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-ink-slate px-3 py-1 text-[12px] font-medium text-white hover:bg-ink-primary disabled:opacity-60"
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-pill-active px-3 py-1 text-[12px] font-medium text-pill-active-ink hover:opacity-90 disabled:opacity-60"
         >
           <RefreshCw className="h-3 w-3" aria-hidden="true" />
-          Reload
+          {t.banners.reload}
         </button>
         <button
           type="button"
           onClick={dismissNewerDiskBanner}
-          aria-label="Dismiss newer file notice"
+          aria-label={t.banners.dismissNewerFileAria}
           className="cursor-pointer rounded-full p-1 text-ink-muted hover:bg-canvas hover:text-ink-primary"
         >
           <X className="h-3.5 w-3.5" aria-hidden="true" />

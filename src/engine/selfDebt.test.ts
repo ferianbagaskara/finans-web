@@ -83,13 +83,7 @@ describe('selfDebt', () => {
     expect(evaluateSelfDebtItem(reopened, '2026-06-01').status).toBe('active');
   });
 
-  it('sums rawDailyBurn and rawMonthlyBurn unrounded before applying Math.round once', () => {
-    // Each item has totalDays = 7, purchasePrice = 10 -> rawDailyBurn = 1.428571...
-    // Math.round(1.428571) = 1 -> naive sum of rounded = 3
-    // Unrounded sum = 30 / 7 = 4.285714... -> Math.round = 4!
-    // Monthly: rawMonthlyBurn = (10 / 7) * 30 = 42.857142...
-    // Math.round(42.857142) = 43 -> naive sum of rounded = 129
-    // Unrounded sum = 900 / 7 = 128.571428... -> Math.round = 129 (use 5 items: 5 * 43 = 215 vs round(214.2857) = 214!)
+  it('sums rawDailyBurn and rawMonthlyBurn unrounded before rounding once to 2 decimals', () => {
     const items: SelfDebtItem[] = Array.from({ length: 5 }, (_, idx) => ({
       id: `sd-${idx}`,
       name: `Item ${idx}`,
@@ -101,11 +95,25 @@ describe('selfDebt', () => {
     const views = evaluateSelfDebtItems(items, '2026-12-22');
     const totals = computeSelfDebtTotals(views);
 
-    // 5 * (10 / 7) = 7.142857 -> rounds to 7 (whereas 5 * round(1.428) = 5)
-    expect(totals.dailyBurn).toBe(7);
-    // 5 * (300 / 7) = 214.2857 -> rounds to 214 (whereas 5 * round(42.857) = 215)
-    expect(totals.monthlyBurn).toBe(214);
+    // 5 * (10 / 7) = 7.142857... -> rounds to 7.14 (whereas 5 * 1.43 = 7.15)
+    expect(totals.dailyBurn).toBe(7.14);
+    // 5 * (300 / 7) = 214.285714... -> rounds to 214.29 (whereas 5 * 42.86 = 214.30)
+    expect(totals.monthlyBurn).toBe(214.29);
     expect(totals.activeCount).toBe(5);
+
+    // Classic 3-item check: 3 * (1 / 3) = 1.00 (whereas 3 * 0.33 = 0.99)
+    const thirds: SelfDebtItem[] = Array.from({ length: 3 }, (_, idx) => ({
+      id: `sd-third-${idx}`,
+      name: `Third ${idx}`,
+      purchasePrice: 1,
+      boughtDate: '2026-12-20',
+      refreshDate: '2026-12-23', // 3 days
+    }));
+    const thirdTotals = computeSelfDebtTotals(
+      evaluateSelfDebtItems(thirds, '2026-12-21'),
+    );
+    expect(thirdTotals.dailyBurn).toBe(1);
+    expect(thirdTotals.monthlyBurn).toBe(30);
   });
 
   it('selects top 3 active items by highest monthly burn plus hiddenCount', () => {

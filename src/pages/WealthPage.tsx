@@ -1,11 +1,13 @@
 import React, { useMemo } from 'react';
 import { Pencil, Plus } from 'lucide-react';
+import { DEFAULT_CURRENCY } from '../engine/currency';
 import { todayISODate } from '../engine/dates';
 import { LIQUIDITY_TIERS, type Account, type LiquidityTier } from '../engine/types';
 import { computeWealthSummary } from '../engine/wealth';
 import { PrivacyValue } from '../components/PrivacyValue';
-import { formatIDR, formatPercent, formatShortDate, TIER_META } from '../lib/format';
+import { formatCurrency, formatPercent, formatShortDate, getTierMeta } from '../lib/format';
 import { useFinansStore } from '../store/useFinansStore';
+import { useI18n } from '../store/useLanguageStore';
 
 interface WealthPageProps {
   onOpenAddAccount?: (defaultTier?: LiquidityTier) => void;
@@ -16,8 +18,10 @@ export const WealthPage: React.FC<WealthPageProps> = ({
   onOpenAddAccount,
   onEditAccount,
 }) => {
+  const { lang, t } = useI18n();
   const accounts = useFinansStore((s) => s.data.accounts);
   const snapshots = useFinansStore((s) => s.data.snapshots);
+  const currency = useFinansStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
 
   const today = todayISODate();
 
@@ -32,43 +36,41 @@ export const WealthPage: React.FC<WealthPageProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[18px] font-semibold tracking-[-0.01em] text-ink-primary md:text-[20px]">
-            Wealth
+            {t.wealth.title}
           </h1>
-          <p className="mt-0.5 text-[12px] text-ink-muted">
-            Accounts grouped across three liquidity tiers
-          </p>
+          <p className="mt-0.5 text-[12px] text-ink-muted">{t.wealth.subtitle}</p>
         </div>
         {onOpenAddAccount && (
           <button
             type="button"
             onClick={() => onOpenAddAccount()}
-            className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full bg-cta-marigold px-4 py-2 text-[13px] font-semibold text-ink-primary transition-colors hover:bg-[#E5A91E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-slate"
+            className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full bg-cta-marigold px-4 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-[#E5A91E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-slate"
           >
             <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>Add account</span>
+            <span>{t.wealth.addAccount}</span>
           </button>
         )}
       </div>
 
       {/* 4 KPI Cards (Wealth-only) */}
       <section
-        aria-label="Wealth summary"
+        aria-label={t.wealth.summaryAria}
         className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
       >
         <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
-          <h2 className="text-[12px] font-medium text-ink-muted">Total wealth</h2>
-          <p className="mt-2 text-[24px] leading-tight font-bold tracking-[-0.02em] text-ink-primary md:text-[26px]">
-            <PrivacyValue>{formatIDR(summary.total)}</PrivacyValue>
+          <h2 className="text-[12px] font-medium text-ink-muted">{t.wealth.totalWealth}</h2>
+          <p className="mt-2 text-[20px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap text-ink-primary tabular-nums sm:text-[21px] lg:text-[18px] xl:text-[22px]">
+            <PrivacyValue>{formatCurrency(summary.total, currency, lang)}</PrivacyValue>
           </p>
           <p className="mt-1.5 text-[12px] text-ink-muted tabular-nums">
-            {accounts.length} {accounts.length === 1 ? 'account' : 'accounts'} ·{' '}
-            {formatShortDate(summary.asOfDate)}
+            {t.wealth.accountCount(accounts.length)} ·{' '}
+            {formatShortDate(summary.asOfDate, lang)}
           </p>
         </div>
 
         {LIQUIDITY_TIERS.map((tier) => {
           const tierSummary = summary.byTier[tier];
-          const meta = TIER_META[tier];
+          const meta = getTierMeta(tier, lang);
           return (
             <div
               key={tier}
@@ -84,11 +86,11 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                   {meta.label}
                 </h2>
                 <span className="text-[12px] font-medium text-ink-muted tabular-nums">
-                  {formatPercent(tierSummary.sharePercent)}
+                  {formatPercent(tierSummary.sharePercent, 1, lang)}
                 </span>
               </div>
-              <p className="mt-2 text-[24px] leading-tight font-bold tracking-[-0.02em] text-ink-primary md:text-[26px]">
-                <PrivacyValue>{formatIDR(tierSummary.total)}</PrivacyValue>
+              <p className="mt-2 text-[20px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap text-ink-primary tabular-nums sm:text-[21px] lg:text-[18px] xl:text-[22px]">
+                <PrivacyValue>{formatCurrency(tierSummary.total, currency, lang)}</PrivacyValue>
               </p>
               <p className="mt-1.5 text-[12px] text-ink-muted">{meta.description}</p>
             </div>
@@ -100,19 +102,19 @@ export const WealthPage: React.FC<WealthPageProps> = ({
       <section className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
-            Liquidity allocation
+            {t.wealth.liquidityAllocation}
           </h2>
         </div>
 
         <div
           role="img"
-          aria-label="Liquidity allocation bar"
+          aria-label={t.wealth.liquidityAllocationAria}
           className="mt-4 flex h-10 w-full overflow-hidden rounded-full bg-canvas"
         >
           {summary.total > 0 ? (
             LIQUIDITY_TIERS.map((tier) => {
               const tierSummary = summary.byTier[tier];
-              const meta = TIER_META[tier];
+              const meta = getTierMeta(tier, lang);
               if (tierSummary.sharePercent <= 0) return null;
               const showLabel = tierSummary.sharePercent >= 12;
               return (
@@ -122,12 +124,12 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                     width: `${tierSummary.sharePercent}%`,
                     backgroundColor: meta.fill,
                   }}
-                  title={`${meta.label}: ${formatPercent(tierSummary.sharePercent)} (${formatIDR(tierSummary.total)})`}
-                  className="flex h-full items-center justify-center overflow-hidden px-2 text-[12px] font-semibold text-ink-primary tabular-nums"
+                  title={`${meta.label}: ${formatPercent(tierSummary.sharePercent, 1, lang)} (${formatCurrency(tierSummary.total, currency, lang)})`}
+                  className="flex h-full items-center justify-center overflow-hidden px-2 text-[12px] font-semibold text-ink-on-bright tabular-nums"
                 >
                   {showLabel && (
                     <span className="truncate">
-                      {meta.shortLabel} {formatPercent(tierSummary.sharePercent, 0)}
+                      {meta.shortLabel} {formatPercent(tierSummary.sharePercent, 0, lang)}
                     </span>
                   )}
                 </div>
@@ -136,8 +138,8 @@ export const WealthPage: React.FC<WealthPageProps> = ({
           ) : (
             <div className="flex h-full w-full items-center justify-center px-3 text-[12px] text-ink-muted">
               {accounts.length === 0
-                ? 'Add an account to see your liquidity split'
-                : 'Record a balance snapshot to see your liquidity split'}
+                ? t.wealth.emptySplitNoAccounts
+                : t.wealth.emptySplitNoSnapshots}
             </div>
           )}
         </div>
@@ -145,7 +147,7 @@ export const WealthPage: React.FC<WealthPageProps> = ({
         <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
           {LIQUIDITY_TIERS.map((tier) => {
             const tierSummary = summary.byTier[tier];
-            const meta = TIER_META[tier];
+            const meta = getTierMeta(tier, lang);
             return (
               <div
                 key={tier}
@@ -159,9 +161,9 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                   />
                   {meta.label}
                 </span>
-                <span className="tabular-nums text-ink-muted">
+                <span className="text-ink-muted tabular-nums">
                   <PrivacyValue className="font-semibold text-ink-primary">
-                    {formatPercent(tierSummary.sharePercent)}
+                    {formatPercent(tierSummary.sharePercent, 1, lang)}
                   </PrivacyValue>
                 </span>
               </div>
@@ -174,7 +176,7 @@ export const WealthPage: React.FC<WealthPageProps> = ({
       <div className="flex flex-col gap-4">
         {LIQUIDITY_TIERS.map((tier) => {
           const tierSummary = summary.byTier[tier];
-          const meta = TIER_META[tier];
+          const meta = getTierMeta(tier, lang);
 
           return (
             <section
@@ -192,23 +194,22 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                     {meta.label}
                   </h2>
                   <span className="text-[12px] text-ink-muted tabular-nums">
-                    {tierSummary.accounts.length}{' '}
-                    {tierSummary.accounts.length === 1 ? 'account' : 'accounts'}
+                    {t.wealth.accountCount(tierSummary.accounts.length)}
                   </span>
                 </div>
                 <div className="flex items-center gap-2.5">
-                  <span className="text-[13px] font-semibold text-ink-primary tabular-nums">
-                    <PrivacyValue>{formatIDR(tierSummary.total)}</PrivacyValue>
+                  <span className="text-[13px] font-semibold whitespace-nowrap text-ink-primary tabular-nums">
+                    <PrivacyValue>{formatCurrency(tierSummary.total, currency, lang)}</PrivacyValue>
                   </span>
                   {onOpenAddAccount && (
                     <button
                       type="button"
                       onClick={() => onOpenAddAccount(tier)}
-                      aria-label={`Add account to ${meta.label}`}
+                      aria-label={t.wealth.addToTierAria(meta.label)}
                       className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium text-ink-muted transition-colors hover:bg-canvas hover:text-ink-primary"
                     >
                       <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      <span>Add</span>
+                      <span>{t.common.add}</span>
                     </button>
                   )}
                 </div>
@@ -216,7 +217,7 @@ export const WealthPage: React.FC<WealthPageProps> = ({
 
               {tierSummary.accounts.length === 0 ? (
                 <div className="flex flex-col items-start justify-between gap-3 rounded-xl border border-dashed border-border-hairline p-5 text-[13px] text-ink-muted sm:flex-row sm:items-center">
-                  <span>No accounts in {meta.label} yet.</span>
+                  <span>{t.wealth.noAccountsInTier(meta.label)}</span>
                   {onOpenAddAccount && (
                     <button
                       type="button"
@@ -224,7 +225,7 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                       className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border-hairline bg-surface px-3 py-1.5 text-[12px] font-medium text-ink-primary hover:bg-canvas"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                      Add account
+                      {t.wealth.addAccount}
                     </button>
                   )}
                 </div>
@@ -234,16 +235,16 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                     <thead>
                       <tr className="border-b border-border-hairline bg-canvas text-[11px] font-medium text-ink-muted md:text-[12px]">
                         <th scope="col" className="px-4 py-2.5 font-medium">
-                          Account
+                          {t.wealth.colAccount}
                         </th>
                         <th scope="col" className="px-4 py-2.5 font-medium whitespace-nowrap">
-                          Updated
+                          {t.wealth.colUpdated}
                         </th>
                         <th
                           scope="col"
                           className="px-4 py-2.5 text-right font-medium whitespace-nowrap"
                         >
-                          Balance
+                          {t.wealth.colBalance}
                         </th>
                       </tr>
                     </thead>
@@ -275,19 +276,19 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                                 </span>
                               )}
                               {tier === 'non_liquid' && view.isMaturingSoon && (
-                                <span className="inline-flex items-center rounded-full bg-tier-non px-2.5 py-0.5 text-[11px] font-semibold text-ink-primary tabular-nums whitespace-nowrap">
+                                <span className="inline-flex items-center rounded-full bg-tier-non px-2.5 py-0.5 text-[11px] font-semibold text-ink-on-bright tabular-nums whitespace-nowrap">
                                   {view.daysToMaturity !== null && view.daysToMaturity <= 0
-                                    ? 'Matured'
-                                    : `Matures in ${view.daysToMaturity}d`}
+                                    ? t.wealth.matured
+                                    : t.wealth.maturesInDays(view.daysToMaturity ?? 0)}
                                 </span>
                               )}
                             </div>
                           </td>
                           <td className="px-4 py-3 text-ink-muted tabular-nums whitespace-nowrap">
-                            {formatShortDate(view.updatedAt)}
+                            {formatShortDate(view.updatedAt, lang)}
                           </td>
                           <td className="px-4 py-3 text-right font-medium text-ink-primary tabular-nums whitespace-nowrap">
-                            <PrivacyValue>{formatIDR(view.balance)}</PrivacyValue>
+                            <PrivacyValue>{formatCurrency(view.balance, currency, lang)}</PrivacyValue>
                           </td>
                         </tr>
                       ))}
@@ -295,10 +296,10 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                     <tfoot>
                       <tr className="border-t border-border-hairline bg-canvas/60 font-semibold text-ink-primary">
                         <td className="px-4 py-2.5" colSpan={2}>
-                          {meta.label} total
+                          {t.wealth.tierTotal(meta.label)}
                         </td>
                         <td className="px-4 py-2.5 text-right tabular-nums whitespace-nowrap">
-                          <PrivacyValue>{formatIDR(tierSummary.total)}</PrivacyValue>
+                          <PrivacyValue>{formatCurrency(tierSummary.total, currency, lang)}</PrivacyValue>
                         </td>
                       </tr>
                     </tfoot>

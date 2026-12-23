@@ -1,12 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { RotateCcw, X } from 'lucide-react';
+import { DEFAULT_CURRENCY, getCurrencySymbol } from '../engine/currency';
 import { addMonths, isValidISODate, todayISODate } from '../engine/dates';
 import { closeSelfDebtEarly, evaluateSelfDebtItem } from '../engine/selfDebt';
 import type { SelfDebtItem } from '../engine/types';
-import { formatIDR, formatShortDate } from '../lib/format';
-import { formatIdrInput, formatLiveIdrString, parseIdrInput } from '../lib/idrInput';
+import { formatCurrency, formatDurationMonths, formatShortDate } from '../lib/format';
+import {
+  formatAmountInput,
+  formatLiveAmountString,
+  parseAmountInput,
+} from '../lib/idrInput';
 import { useFinansStore } from '../store/useFinansStore';
+import { useI18n } from '../store/useLanguageStore';
 import { ConfirmDeleteButton } from './ConfirmDeleteButton';
 
 interface SelfDebtModalProps {
@@ -22,6 +28,9 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
   item,
   onOpenChange,
 }) => {
+  const { lang, t } = useI18n();
+  const currency = useFinansStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
+  const currencySymbol = getCurrencySymbol(currency);
   const createSelfDebtItem = useFinansStore((s) => s.createSelfDebtItem);
   const updateSelfDebtItem = useFinansStore((s) => s.updateSelfDebtItem);
   const closeSelfDebtItemEarly = useFinansStore((s) => s.closeSelfDebtItemEarly);
@@ -46,6 +55,8 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
   const [closedEarlyDate, setClosedEarlyDate] = useState(today);
   const [resaleInput, setResaleInput] = useState('');
 
+  const prevLangRef = useRef(lang);
+
   useEffect(() => {
     if (!open) return;
     const nowDate = todayISODate();
@@ -54,11 +65,12 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
     setShowCloseEarly(false);
     setClosedEarlyDate(nowDate);
     setResaleInput('');
+    prevLangRef.current = lang;
 
     if (item) {
       setName(item.name);
       setCategory(item.category ?? '');
-      setPriceInput(formatIdrInput(item.purchasePrice));
+      setPriceInput(formatAmountInput(item.purchasePrice, lang));
       setBoughtDate(item.boughtDate);
       setRefreshDate(item.refreshDate);
       setNote(item.note ?? '');
@@ -72,7 +84,19 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
     }
   }, [open, item]);
 
-  const parsedPrice = useMemo(() => parseIdrInput(priceInput), [priceInput]);
+  useEffect(() => {
+    if (prevLangRef.current === lang) return;
+    const oldLang = prevLangRef.current;
+    prevLangRef.current = lang;
+    const reformat = (raw: string) => {
+      const parsed = parseAmountInput(raw, oldLang);
+      return parsed === null ? '' : formatAmountInput(parsed, lang);
+    };
+    setPriceInput((v) => reformat(v));
+    setResaleInput((v) => reformat(v));
+  }, [lang]);
+
+  const parsedPrice = useMemo(() => parseAmountInput(priceInput, lang), [priceInput, lang]);
 
   const previewView = useMemo(() => {
     if (
@@ -101,10 +125,12 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
 
   const closeEarlyPreview = useMemo(() => {
     if (!item || !isValidISODate(closedEarlyDate)) return null;
-    const resale = resaleInput.trim() ? (parseIdrInput(resaleInput) ?? undefined) : undefined;
+    const resale = resaleInput.trim()
+      ? (parseAmountInput(resaleInput, lang) ?? undefined)
+      : undefined;
     const simulated = closeSelfDebtEarly(item, closedEarlyDate, resale);
     return evaluateSelfDebtItem(simulated, today);
-  }, [item, closedEarlyDate, resaleInput, today]);
+  }, [item, closedEarlyDate, resaleInput, today, lang]);
 
   const applyPresetMonths = (months: number) => {
     if (!isValidISODate(boughtDate)) return;
@@ -115,19 +141,19 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
     e.preventDefault();
     const trimmedName = name.trim();
     if (!trimmedName) {
-      setFormError('Please enter an item name.');
+      setFormError(t.selfDebtModal.errNameRequired);
       return;
     }
     if (parsedPrice === null || parsedPrice <= 0) {
-      setFormError('Purchase price must be greater than 0.');
+      setFormError(t.selfDebtModal.errPricePositive);
       return;
     }
     if (!isValidISODate(boughtDate) || !isValidISODate(refreshDate)) {
-      setFormError('Please enter valid bought and refresh dates.');
+      setFormError(t.selfDebtModal.errDatesInvalid);
       return;
     }
     if (refreshDate <= boughtDate) {
-      setFormError('Refresh date must be after the bought date.');
+      setFormError(t.selfDebtModal.errRefreshAfterBought);
       return;
     }
 
@@ -143,7 +169,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
           refreshDate,
           note: note.trim() || null,
         });
-        pushToast(`Updated ${trimmedName}.`, 'success');
+        pushToast(t.selfDebtModal.updatedToast(trimmedName), 'success');
       } else {
         await createSelfDebtItem({
           name: trimmedName,
@@ -153,11 +179,11 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
           ...(category.trim() ? { category: category.trim() } : {}),
           ...(note.trim() ? { note: note.trim() } : {}),
         });
-        pushToast(`Added ${trimmedName}.`, 'success');
+        pushToast(t.selfDebtModal.addedToast(trimmedName), 'success');
       }
       onOpenChange(false);
     } catch {
-      setFormError('Could not save purchase.');
+      setFormError(t.selfDebtModal.errSaveFailed);
     } finally {
       setIsSaving(false);
     }
@@ -166,20 +192,20 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
   const handleMarkClosedEarly = async () => {
     if (!item) return;
     if (!isValidISODate(closedEarlyDate)) {
-      pushToast('Enter a valid close date.', 'error');
+      pushToast(t.selfDebtModal.invalidCloseDateToast, 'error');
       return;
     }
-    const resale = resaleInput.trim() ? parseIdrInput(resaleInput) : null;
+    const resale = resaleInput.trim() ? parseAmountInput(resaleInput, lang) : null;
     try {
       await closeSelfDebtItemEarly(
         item.id,
         closedEarlyDate,
         resale !== null ? resale : undefined,
       );
-      pushToast(`Marked ${item.name} as closed early.`, 'success');
+      pushToast(t.selfDebtModal.closedEarlyToast(item.name), 'success');
       onOpenChange(false);
     } catch {
-      pushToast('Could not close purchase early.', 'error');
+      pushToast(t.selfDebtModal.closeEarlyFailedToast, 'error');
     }
   };
 
@@ -187,10 +213,10 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
     if (!item) return;
     try {
       await reopenSelfDebt(item.id);
-      pushToast(`Reopened ${item.name} as active.`, 'success');
+      pushToast(t.selfDebtModal.reopenedToast(item.name), 'success');
       onOpenChange(false);
     } catch {
-      pushToast('Could not reopen purchase.', 'error');
+      pushToast(t.selfDebtModal.reopenFailedToast, 'error');
     }
   };
 
@@ -198,32 +224,30 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
     if (!item) return;
     try {
       await deleteSelfDebtItem(item.id);
-      pushToast(`Deleted ${item.name}.`, 'success');
+      pushToast(t.selfDebtModal.deletedToast(item.name), 'success');
       onOpenChange(false);
     } catch {
-      pushToast('Could not delete purchase.', 'error');
+      pushToast(t.selfDebtModal.deleteFailedToast, 'error');
     }
   };
-
-  const durationMonths = previewView ? (previewView.totalDays / 30).toFixed(1) : null;
 
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/25" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/25 dark:bg-black/50" />
         <Dialog.Content className="fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] max-w-[540px] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border-hairline bg-surface outline-none md:rounded-3xl">
           {/* Header */}
           <div className="flex items-start justify-between gap-3 border-b border-border-hairline px-5 py-4">
             <div>
               <Dialog.Title className="text-[16px] font-semibold text-ink-primary">
-                {isEdit ? 'Edit purchase' : 'Add purchase'}
+                {isEdit ? t.selfDebtModal.editTitle : t.selfDebtModal.addTitle}
               </Dialog.Title>
               <Dialog.Description className="mt-0.5 text-[12px] text-ink-muted">
-                Tracks a cash purchase with a linear daily countdown to its refresh date.
+                {t.selfDebtModal.description}
               </Dialog.Description>
             </div>
             <Dialog.Close
-              aria-label="Close purchase modal"
+              aria-label={t.selfDebtModal.closeAria}
               className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-hairline text-ink-muted hover:bg-canvas hover:text-ink-primary"
             >
               <X className="h-4 w-4" aria-hidden="true" />
@@ -239,7 +263,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                     htmlFor="sd-name"
                     className="mb-1.5 block text-[12px] font-medium text-ink-primary"
                   >
-                    Item
+                    {t.selfDebtModal.itemLabel}
                   </label>
                   <input
                     id="sd-name"
@@ -247,8 +271,8 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. MacBook Air M4, Running Shoes"
-                    className="w-full rounded-xl border border-border-hairline bg-surface px-3.5 py-2 text-[14px] text-ink-primary outline-none focus:border-ink-slate"
+                    placeholder={t.selfDebtModal.itemPlaceholder}
+                    className="w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary outline-none focus:border-ink-slate"
                   />
                 </div>
 
@@ -257,20 +281,22 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                     htmlFor="sd-price"
                     className="mb-1.5 block text-[12px] font-medium text-ink-primary"
                   >
-                    Purchase price
+                    {t.selfDebtModal.priceLabel}
                   </label>
-                  <div className="flex items-center rounded-xl border border-border-hairline bg-surface px-3.5 py-2 focus-within:border-ink-slate">
-                    <span className="mr-1.5 text-[12px] font-medium text-ink-muted select-none">
-                      Rp
+                  <div className="flex items-center rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 focus-within:border-ink-slate">
+                    <span className="mr-1.5 whitespace-nowrap text-[12px] font-medium text-ink-muted select-none">
+                      {currencySymbol}
                     </span>
                     <input
                       id="sd-price"
                       type="text"
-                      inputMode="numeric"
+                      inputMode="decimal"
                       required
                       value={priceInput}
                       onFocus={(e) => e.currentTarget.select()}
-                      onChange={(e) => setPriceInput(formatLiveIdrString(e.target.value))}
+                      onChange={(e) =>
+                        setPriceInput(formatLiveAmountString(e.target.value, lang))
+                      }
                       placeholder="0"
                       className="w-full bg-transparent text-right text-[14px] font-medium text-ink-primary tabular-nums outline-none"
                     />
@@ -282,15 +308,16 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                     htmlFor="sd-category"
                     className="mb-1.5 block text-[12px] font-medium text-ink-primary"
                   >
-                    Category <span className="font-normal text-ink-muted">(optional)</span>
+                    {t.selfDebtModal.categoryLabel}{' '}
+                    <span className="font-normal text-ink-muted">{t.common.optional}</span>
                   </label>
                   <input
                     id="sd-category"
                     type="text"
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    placeholder="e.g. Electronics, Gear"
-                    className="w-full rounded-xl border border-border-hairline bg-surface px-3.5 py-2 text-[14px] text-ink-primary outline-none focus:border-ink-slate"
+                    placeholder={t.selfDebtModal.categoryPlaceholder}
+                    className="w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary outline-none focus:border-ink-slate"
                   />
                 </div>
 
@@ -299,7 +326,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                     htmlFor="sd-bought"
                     className="mb-1.5 block text-[12px] font-medium text-ink-primary"
                   >
-                    Bought date
+                    {t.selfDebtModal.boughtDateLabel}
                   </label>
                   <input
                     id="sd-bought"
@@ -307,7 +334,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                     required
                     value={boughtDate}
                     onChange={(e) => setBoughtDate(e.target.value)}
-                    className="w-full rounded-xl border border-border-hairline bg-surface px-3.5 py-2 text-[14px] text-ink-primary tabular-nums outline-none focus:border-ink-slate"
+                    className="w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary tabular-nums outline-none focus:border-ink-slate"
                   />
                 </div>
 
@@ -316,7 +343,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                     htmlFor="sd-refresh"
                     className="mb-1.5 block text-[12px] font-medium text-ink-primary"
                   >
-                    Refresh date
+                    {t.selfDebtModal.refreshDateLabel}
                   </label>
                   <input
                     id="sd-refresh"
@@ -324,7 +351,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                     required
                     value={refreshDate}
                     onChange={(e) => setRefreshDate(e.target.value)}
-                    className="w-full rounded-xl border border-border-hairline bg-surface px-3.5 py-2 text-[14px] text-ink-primary tabular-nums outline-none focus:border-ink-slate"
+                    className="w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary tabular-nums outline-none focus:border-ink-slate"
                   />
                 </div>
               </div>
@@ -332,16 +359,16 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
               {/* Quick Duration Presets */}
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="mr-1 text-[11px] font-medium text-ink-muted">
-                  Quick horizon:
+                  {t.selfDebtModal.quickHorizon}
                 </span>
                 {DURATION_PRESETS.map((months) => (
                   <button
                     key={months}
                     type="button"
                     onClick={() => applyPresetMonths(months)}
-                    className="cursor-pointer rounded-full border border-border-hairline bg-canvas px-2.5 py-1 text-[11px] font-medium text-ink-primary tabular-nums hover:bg-border-hairline/60"
+                    className="cursor-pointer rounded-full border border-border-hairline bg-canvas px-2.5 py-1 text-[11px] font-medium text-ink-primary tabular-nums hover:bg-border-hairline/60 dark:bg-elevated"
                   >
-                    {months}m
+                    {t.selfDebtModal.presetMonths(months)}
                   </button>
                 ))}
               </div>
@@ -350,22 +377,24 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
               {previewView && (
                 <div className="grid grid-cols-3 gap-2 rounded-xl border border-border-hairline bg-canvas/60 p-3 text-[12px]">
                   <div>
-                    <p className="text-[11px] text-ink-muted">Daily burn</p>
-                    <p className="mt-0.5 font-semibold text-ink-primary tabular-nums">
-                      {formatIDR(previewView.dailyBurn)}
+                    <p className="text-[11px] text-ink-muted">{t.selfDebtModal.dailyBurn}</p>
+                    <p className="mt-0.5 font-semibold whitespace-nowrap text-ink-primary tabular-nums">
+                      {formatCurrency(previewView.dailyBurn, currency, lang)}
                     </p>
                   </div>
                   <div>
-                    <p className="text-[11px] text-ink-muted">Monthly burn</p>
-                    <p className="mt-0.5 font-semibold text-debt-walnut tabular-nums">
-                      {formatIDR(previewView.monthlyBurn)}
+                    <p className="text-[11px] text-ink-muted">{t.selfDebtModal.monthlyBurn}</p>
+                    <p className="mt-0.5 font-semibold whitespace-nowrap text-debt-walnut tabular-nums">
+                      {formatCurrency(previewView.monthlyBurn, currency, lang)}
                     </p>
-                    <p className="text-[10px] text-ink-muted">30-day equivalent</p>
+                    <p className="text-[10px] text-ink-muted">
+                      {t.common.thirtyDayEquivalent}
+                    </p>
                   </div>
                   <div>
-                    <p className="text-[11px] text-ink-muted">Duration</p>
+                    <p className="text-[11px] text-ink-muted">{t.selfDebtModal.duration}</p>
                     <p className="mt-0.5 font-semibold text-ink-primary tabular-nums">
-                      {durationMonths} mo
+                      {formatDurationMonths(previewView.totalDays, lang)}
                     </p>
                   </div>
                 </div>
@@ -376,15 +405,16 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                   htmlFor="sd-note"
                   className="mb-1.5 block text-[12px] font-medium text-ink-primary"
                 >
-                  Note <span className="font-normal text-ink-muted">(optional)</span>
+                  {t.selfDebtModal.noteLabel}{' '}
+                  <span className="font-normal text-ink-muted">{t.common.optional}</span>
                 </label>
                 <textarea
                   id="sd-note"
                   rows={2}
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
-                  placeholder="Optional details about this purchase"
-                  className="w-full resize-none rounded-xl border border-border-hairline bg-surface px-3.5 py-2 text-[13px] text-ink-primary outline-none focus:border-ink-slate"
+                  placeholder={t.selfDebtModal.notePlaceholder}
+                  className="w-full resize-none rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[13px] text-ink-primary outline-none focus:border-ink-slate"
                 />
               </div>
 
@@ -402,16 +432,23 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                   <div className="flex flex-col gap-3 rounded-xl border border-border-hairline bg-canvas/50 p-3.5">
                     <div className="text-[12px] text-ink-muted tabular-nums">
                       <p className="font-semibold text-ink-primary">
-                        Closed early on {formatShortDate(item.closedEarlyDate ?? null)}
+                        {t.selfDebtModal.closedEarlyOn(
+                          formatShortDate(item.closedEarlyDate ?? null, lang),
+                        )}
                       </p>
                       {item.resalePrice !== undefined && (
-                        <p className="mt-0.5">Resale price: {formatIDR(item.resalePrice)}</p>
+                        <p className="mt-0.5">
+                          {t.selfDebtModal.resalePriceValue(
+                            formatCurrency(item.resalePrice, currency, lang),
+                          )}
+                        </p>
                       )}
                       {existingView.realizedDailyCostRounded !== null && (
                         <p className="mt-0.5">
-                          Realized daily cost:{' '}
-                          <span className="font-semibold text-ink-primary">
-                            {formatIDR(existingView.realizedDailyCostRounded)}/day
+                          {t.selfDebtModal.realizedDailyCost}{' '}
+                          <span className="font-semibold whitespace-nowrap text-ink-primary">
+                            {formatCurrency(existingView.realizedDailyCostRounded, currency, lang)}
+                            {t.common.perDay}
                           </span>
                         </p>
                       )}
@@ -422,7 +459,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                       className="inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-surface px-3.5 py-1.5 text-[12px] font-semibold text-ink-primary hover:bg-canvas"
                     >
                       <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                      Reopen as active
+                      {t.selfDebtModal.reopenAsActive}
                     </button>
                   </div>
                 ) : (
@@ -432,7 +469,9 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                       onClick={() => setShowCloseEarly((v) => !v)}
                       className="w-fit cursor-pointer rounded-full border border-border-hairline bg-surface px-3.5 py-1.5 text-[12px] font-medium text-ink-primary hover:bg-canvas"
                     >
-                      {showCloseEarly ? 'Hide close early options' : 'Close early (broken / sold)'}
+                      {showCloseEarly
+                        ? t.selfDebtModal.hideCloseEarly
+                        : t.selfDebtModal.closeEarlyTrigger}
                     </button>
 
                     {showCloseEarly && (
@@ -443,14 +482,14 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                               htmlFor="sd-close-date"
                               className="mb-1 block text-[11px] font-medium text-ink-muted"
                             >
-                              Closed date
+                              {t.selfDebtModal.closedDateLabel}
                             </label>
                             <input
                               id="sd-close-date"
                               type="date"
                               value={closedEarlyDate}
                               onChange={(e) => setClosedEarlyDate(e.target.value)}
-                              className="w-full rounded-lg border border-border-hairline bg-surface px-2.5 py-1.5 text-[12px] text-ink-primary tabular-nums outline-none focus:border-ink-slate"
+                              className="w-full rounded-lg border border-border-hairline bg-elevated px-2.5 py-1.5 text-[12px] text-ink-primary tabular-nums outline-none focus:border-ink-slate"
                             />
                           </div>
                           <div>
@@ -458,18 +497,20 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                               htmlFor="sd-resale"
                               className="mb-1 block text-[11px] font-medium text-ink-muted"
                             >
-                              Resale price (optional)
+                              {t.selfDebtModal.resaleOptionalLabel}
                             </label>
-                            <div className="flex items-center rounded-lg border border-border-hairline bg-surface px-2.5 py-1.5 focus-within:border-ink-slate">
-                              <span className="mr-1 text-[11px] text-ink-muted">Rp</span>
+                            <div className="flex items-center rounded-lg border border-border-hairline bg-elevated px-2.5 py-1.5 focus-within:border-ink-slate">
+                              <span className="mr-1 whitespace-nowrap text-[11px] text-ink-muted">
+                                {currencySymbol}
+                              </span>
                               <input
                                 id="sd-resale"
                                 type="text"
-                                inputMode="numeric"
+                                inputMode="decimal"
                                 value={resaleInput}
                                 onFocus={(e) => e.currentTarget.select()}
                                 onChange={(e) =>
-                                  setResaleInput(formatLiveIdrString(e.target.value))
+                                  setResaleInput(formatLiveAmountString(e.target.value, lang))
                                 }
                                 placeholder="0"
                                 className="w-full bg-transparent text-right text-[12px] font-medium text-ink-primary tabular-nums outline-none"
@@ -481,9 +522,14 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                         {closeEarlyPreview?.realizedDailyCostRounded !== null &&
                           closeEarlyPreview?.realizedDailyCostRounded !== undefined && (
                             <p className="text-[12px] text-ink-muted tabular-nums">
-                              Realized daily cost:{' '}
-                              <span className="font-semibold text-ink-primary">
-                                {formatIDR(closeEarlyPreview.realizedDailyCostRounded)}/day
+                              {t.selfDebtModal.realizedDailyCost}{' '}
+                              <span className="font-semibold whitespace-nowrap text-ink-primary">
+                                {formatCurrency(
+                                  closeEarlyPreview.realizedDailyCostRounded,
+                                  currency,
+                                  lang,
+                                )}
+                                {t.common.perDay}
                               </span>
                             </p>
                           )}
@@ -491,9 +537,9 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                         <button
                           type="button"
                           onClick={() => void handleMarkClosedEarly()}
-                          className="w-fit cursor-pointer rounded-full bg-ink-slate px-3.5 py-1.5 text-[12px] font-semibold text-white hover:bg-ink-primary"
+                          className="w-fit cursor-pointer rounded-full bg-pill-active px-3.5 py-1.5 text-[12px] font-semibold text-pill-active-ink hover:opacity-90"
                         >
-                          Mark closed early
+                          {t.selfDebtModal.markClosedEarly}
                         </button>
                       </div>
                     )}
@@ -501,9 +547,9 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                 )}
 
                 <ConfirmDeleteButton
-                  label="Delete purchase"
-                  confirmLabel="Confirm delete"
-                  warning="This permanently removes this purchase from your self-debt ledger."
+                  label={t.selfDebtModal.deletePurchase}
+                  confirmLabel={t.common.confirmDelete}
+                  warning={t.selfDebtModal.deleteWarning}
                   onConfirm={handleDelete}
                 />
               </section>
@@ -513,15 +559,19 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
           {/* Footer */}
           <div className="flex items-center justify-end gap-2 border-t border-border-hairline px-5 py-4">
             <Dialog.Close className="cursor-pointer rounded-full border border-border-hairline bg-surface px-4 py-2 text-[13px] font-medium text-ink-primary hover:bg-canvas">
-              Cancel
+              {t.common.cancel}
             </Dialog.Close>
             <button
               type="submit"
               form="self-debt-form"
               disabled={isSaving}
-              className="cursor-pointer rounded-full bg-cta-marigold px-5 py-2 text-[13px] font-semibold text-ink-primary transition-colors hover:bg-[#eab024] disabled:opacity-50"
+              className="cursor-pointer rounded-full bg-cta-marigold px-5 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-[#E5A91E] disabled:opacity-50"
             >
-              {isSaving ? 'Saving…' : isEdit ? 'Save changes' : 'Add purchase'}
+              {isSaving
+                ? t.common.saving
+                : isEdit
+                  ? t.selfDebtModal.saveChanges
+                  : t.selfDebtModal.addPurchaseBtn}
             </button>
           </div>
         </Dialog.Content>

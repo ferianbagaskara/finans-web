@@ -1,3 +1,4 @@
+import { resolveCurrency } from '../engine/currency';
 import { todayISODate } from '../engine/dates';
 import { evaluateSelfDebtItem } from '../engine/selfDebt';
 import type { FinansData, ISODate } from '../engine/types';
@@ -14,7 +15,8 @@ const SNAPSHOT_CSV_HEADERS = [
   'tier',
   'category',
   'maturity_date',
-  'balance_idr',
+  'currency',
+  'balance',
   'note',
 ] as const;
 
@@ -25,16 +27,17 @@ const SELF_DEBT_CSV_HEADERS = [
   'status',
   'bought_date',
   'refresh_date',
-  'purchase_price_idr',
-  'remaining_idr',
-  'monthly_burn_idr',
-  'daily_burn_idr',
+  'currency',
+  'purchase_price',
+  'remaining',
+  'monthly_burn',
+  'daily_burn',
   'paid_off_percent',
   'remaining_months',
   'bonus_days',
   'closed_early_date',
-  'resale_price_idr',
-  'realized_daily_cost_idr',
+  'resale_price',
+  'realized_daily_cost',
   'note',
 ] as const;
 
@@ -80,6 +83,7 @@ export function encodeCsv(
  * Builds a deterministic Snapshots CSV sorted by date asc, account name asc, snapshot id asc.
  */
 export function buildSnapshotsCsv(data: FinansData): string {
+  const currency = resolveCurrency(data.meta.currency);
   const accountById = new Map(data.accounts.map((acc) => [acc.id, acc]));
 
   const sortedSnapshots = data.snapshots.slice().sort((a, b) => {
@@ -101,7 +105,8 @@ export function buildSnapshotsCsv(data: FinansData): string {
       account?.tier ?? '',
       account?.category ?? '',
       account?.maturityDate ?? '',
-      snap.balance,
+      currency,
+      snap.balance.toFixed(2),
       snap.note ?? '',
     ];
   });
@@ -117,6 +122,7 @@ export function buildSelfDebtCsv(
   data: FinansData,
   asOfDate: ISODate = todayISODate(),
 ): string {
+  const currency = resolveCurrency(data.meta.currency);
   const sortedItems = data.selfDebtItems.slice().sort((a, b) => {
     if (a.boughtDate !== b.boughtDate) {
       return a.boughtDate.localeCompare(b.boughtDate);
@@ -135,16 +141,19 @@ export function buildSelfDebtCsv(
       view.status,
       item.boughtDate,
       item.refreshDate,
-      item.purchasePrice,
-      view.remainingAmount,
-      view.monthlyBurn,
-      view.dailyBurn,
+      currency,
+      item.purchasePrice.toFixed(2),
+      view.remainingAmount.toFixed(2),
+      view.monthlyBurn.toFixed(2),
+      view.dailyBurn.toFixed(2),
       view.paidOffPercent.toFixed(2),
       view.remainingMonthsLabel,
       view.bonusDays,
       item.closedEarlyDate ?? '',
-      item.resalePrice ?? '',
-      view.realizedDailyCostRounded ?? '',
+      item.resalePrice !== undefined ? item.resalePrice.toFixed(2) : '',
+      view.realizedDailyCostRounded !== null
+        ? Number(view.realizedDailyCostRounded.toFixed(2))
+        : '',
       item.note ?? '',
     ];
   });

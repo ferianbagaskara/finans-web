@@ -13,6 +13,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { DEFAULT_CURRENCY, roundTo2, type CurrencyCode } from '../engine/currency';
 import { todayISODate } from '../engine/dates';
 import {
   computeSelfDebtHistory,
@@ -27,48 +28,69 @@ import {
 import { computeMomPercent, computeMonthlyWealthSeries } from '../engine/wealth';
 import { PrivacyValue } from '../components/PrivacyValue';
 import { RangePills } from '../components/RangePills';
+import type { Language, TranslationDict } from '../i18n';
 import {
-  formatCompactIDR,
-  formatIDR,
-  formatSignedIDR,
+  formatCompactCurrency,
+  formatCurrency,
+  formatSignedCurrency,
   formatSignedPercent,
   formatYearMonthLong,
   formatYearMonthShort,
-  TIER_META,
+  getTierMeta,
 } from '../lib/format';
+import { getChartPalette, type ChartPalette } from '../lib/theme';
 import { useFinansStore } from '../store/useFinansStore';
+import { useI18n } from '../store/useLanguageStore';
+import { useThemeStore } from '../store/useThemeStore';
 
 interface JourneyTooltipProps {
   active?: boolean;
   payload?: readonly { payload?: MonthlyWealthPoint }[];
+  chart: ChartPalette;
+  currency: CurrencyCode;
+  lang: Language;
+  t: TranslationDict;
 }
 
-const WealthJourneyTooltip: React.FC<JourneyTooltipProps> = ({ active, payload }) => {
+const WealthJourneyTooltip: React.FC<JourneyTooltipProps> = ({
+  active,
+  payload,
+  chart,
+  currency,
+  lang,
+  t,
+}) => {
   const point = payload?.[0]?.payload;
   if (!active || !point) return null;
 
   return (
-    <div className="rounded-xl border border-border-hairline bg-surface p-3 text-[12px] text-ink-primary">
-      <p className="font-semibold">{formatYearMonthLong(point.month)}</p>
+    <div className="rounded-xl border border-border-hairline bg-elevated p-3 text-[12px] text-ink-primary">
+      <p className="font-semibold">{formatYearMonthLong(point.month, lang)}</p>
       <div className="mt-2 space-y-1 tabular-nums">
         <div className="flex items-center justify-between gap-6 border-b border-border-hairline pb-1 font-semibold">
           <span className="inline-flex items-center gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-ink-slate" aria-hidden="true" />
-            Total
+            <span
+              className="h-2 w-2 rounded-full"
+              style={{ backgroundColor: chart.totalLine }}
+              aria-hidden="true"
+            />
+            {t.insights.total}
           </span>
-          <span>{formatIDR(point.total)}</span>
+          <span className="whitespace-nowrap">{formatCurrency(point.total, currency, lang)}</span>
         </div>
         {LIQUIDITY_TIERS.map((tier) => (
           <div key={tier} className="flex items-center justify-between gap-6">
             <span className="inline-flex items-center gap-1.5 text-ink-muted">
               <span
                 className="h-2 w-2 rounded-full"
-                style={{ backgroundColor: TIER_META[tier].line }}
+                style={{ backgroundColor: chart.tierLines[tier] }}
                 aria-hidden="true"
               />
-              {TIER_META[tier].label}
+              {getTierMeta(tier, lang).label}
             </span>
-            <span className="font-medium">{formatIDR(point[tier])}</span>
+            <span className="font-medium whitespace-nowrap">
+              {formatCurrency(point[tier], currency, lang)}
+            </span>
           </div>
         ))}
       </div>
@@ -79,21 +101,28 @@ const WealthJourneyTooltip: React.FC<JourneyTooltipProps> = ({ active, payload }
 interface GrowthTooltipProps {
   active?: boolean;
   payload?: readonly { payload?: { month: string; delta: number } }[];
+  currency: CurrencyCode;
+  lang: Language;
 }
 
-const MonthlyGrowthTooltip: React.FC<GrowthTooltipProps> = ({ active, payload }) => {
+const MonthlyGrowthTooltip: React.FC<GrowthTooltipProps> = ({
+  active,
+  payload,
+  currency,
+  lang,
+}) => {
   const point = payload?.[0]?.payload;
   if (!active || !point) return null;
 
   return (
-    <div className="rounded-xl border border-border-hairline bg-surface p-3 text-[12px] text-ink-primary">
-      <p className="font-semibold">{formatYearMonthLong(point.month)}</p>
+    <div className="rounded-xl border border-border-hairline bg-elevated p-3 text-[12px] text-ink-primary">
+      <p className="font-semibold">{formatYearMonthLong(point.month, lang)}</p>
       <p
-        className={`mt-1 font-semibold tabular-nums ${
+        className={`mt-1 font-semibold whitespace-nowrap tabular-nums ${
           point.delta >= 0 ? 'text-delta-up' : 'text-delta-down'
         }`}
       >
-        {formatSignedIDR(point.delta)}
+        {formatSignedCurrency(point.delta, currency, lang)}
       </p>
     </div>
   );
@@ -102,42 +131,56 @@ const MonthlyGrowthTooltip: React.FC<GrowthTooltipProps> = ({ active, payload })
 interface BurnTooltipProps {
   active?: boolean;
   payload?: readonly { payload?: SelfDebtHistoryPoint }[];
+  currency?: CurrencyCode;
+  lang: Language;
+  t: TranslationDict;
 }
 
-const BurnTrendTooltip: React.FC<BurnTooltipProps> = ({ active, payload }) => {
+const BurnTrendTooltip: React.FC<BurnTooltipProps> = ({
+  active,
+  payload,
+  currency = DEFAULT_CURRENCY,
+  lang,
+  t,
+}) => {
   const point = payload?.[0]?.payload;
   if (!active || !point) return null;
 
   return (
-    <div className="rounded-xl border border-border-hairline bg-surface p-3 text-[12px] text-ink-primary">
-      <p className="font-semibold">{formatYearMonthLong(point.month)}</p>
-      <p className="mt-1 font-semibold text-debt-walnut tabular-nums">
-        {formatIDR(point.monthlyBurn)}/mo
+    <div className="rounded-xl border border-border-hairline bg-elevated p-3 text-[12px] text-ink-primary">
+      <p className="font-semibold">{formatYearMonthLong(point.month, lang)}</p>
+      <p className="mt-1 font-semibold whitespace-nowrap text-debt-walnut tabular-nums">
+        {formatCurrency(point.monthlyBurn, currency, lang)}
+        {t.common.perMonth}
       </p>
     </div>
   );
 };
 
-const ActiveCountTooltip: React.FC<BurnTooltipProps> = ({ active, payload }) => {
+const ActiveCountTooltip: React.FC<BurnTooltipProps> = ({ active, payload, lang, t }) => {
   const point = payload?.[0]?.payload;
   if (!active || !point) return null;
 
   return (
-    <div className="rounded-xl border border-border-hairline bg-surface p-3 text-[12px] text-ink-primary">
-      <p className="font-semibold">{formatYearMonthLong(point.month)}</p>
+    <div className="rounded-xl border border-border-hairline bg-elevated p-3 text-[12px] text-ink-primary">
+      <p className="font-semibold">{formatYearMonthLong(point.month, lang)}</p>
       <p className="mt-1 font-semibold tabular-nums">
-        {point.activeItemCount} active {point.activeItemCount === 1 ? 'item' : 'items'}
+        {t.insights.activeItemsTooltip(point.activeItemCount)}
       </p>
     </div>
   );
 };
 
 export const InsightsPage: React.FC = () => {
+  const { lang, t } = useI18n();
   const accounts = useFinansStore((s) => s.data.accounts);
   const snapshots = useFinansStore((s) => s.data.snapshots);
   const selfDebtItems = useFinansStore((s) => s.data.selfDebtItems);
+  const currency = useFinansStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
   const insightsRange = useFinansStore((s) => s.insightsRange);
   const setInsightsRange = useFinansStore((s) => s.setInsightsRange);
+  const theme = useThemeStore((s) => s.theme);
+  const chart = useMemo(() => getChartPalette(theme), [theme]);
 
   const today = todayISODate();
 
@@ -184,7 +227,7 @@ export const InsightsPage: React.FC = () => {
     const last = wealthSeries[wealthSeries.length - 1]!;
     const periodGrowth = last.total - first.total;
     const periodPercent = computeMomPercent(last.total, first.total);
-    const avgMonthlyGrowth = Math.round(periodGrowth / (wealthSeries.length - 1));
+    const avgMonthlyGrowth = roundTo2(periodGrowth / (wealthSeries.length - 1));
     return { periodGrowth, periodPercent, avgMonthlyGrowth };
   }, [wealthSeries]);
 
@@ -194,38 +237,38 @@ export const InsightsPage: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-[18px] font-semibold text-ink-primary md:text-[20px]">
-            Insights
+            {t.insights.title}
           </h1>
-          <p className="text-[12px] text-ink-muted">
-            Historical wealth progression and self-debt payoff trends
-          </p>
+          <p className="text-[12px] text-ink-muted">{t.insights.subtitle}</p>
         </div>
         <RangePills
           value={insightsRange}
           onChange={setInsightsRange}
-          ariaLabel="Insights time range"
+          ariaLabel={t.insights.rangeAria}
         />
       </div>
 
       {/* 3 KPI Cards */}
-      <section aria-label="Insights summary" className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <section aria-label={t.insights.summaryAria} className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[12px] font-medium text-ink-muted">Period growth</h2>
+            <h2 className="text-[12px] font-medium text-ink-muted">{t.insights.periodGrowth}</h2>
             {periodStats.periodPercent !== null ? (
               <span
                 className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
                   periodStats.periodPercent >= 0
-                    ? 'bg-[#DCFCE7] text-[#065F46]'
-                    : 'bg-[#FEE2E2] text-[#991B1B]'
+                    ? 'bg-badge-up-bg text-badge-up-ink'
+                    : 'bg-badge-down-bg text-badge-down-ink'
                 }`}
               >
-                <PrivacyValue>{formatSignedPercent(periodStats.periodPercent)}</PrivacyValue>
+                <PrivacyValue>
+                  {formatSignedPercent(periodStats.periodPercent, 1, lang)}
+                </PrivacyValue>
               </span>
             ) : null}
           </div>
           <p
-            className={`mt-2 text-[26px] leading-tight font-bold tracking-[-0.02em] md:text-[28px] ${
+            className={`mt-2 text-[21px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap tabular-nums sm:text-[23px] md:text-[20px] lg:text-[24px] xl:text-[26px] ${
               periodStats.periodGrowth === null
                 ? 'text-ink-primary'
                 : periodStats.periodGrowth >= 0
@@ -236,20 +279,22 @@ export const InsightsPage: React.FC = () => {
             <PrivacyValue>
               {periodStats.periodGrowth === null
                 ? '—'
-                : formatSignedIDR(periodStats.periodGrowth)}
+                : formatSignedCurrency(periodStats.periodGrowth, currency, lang)}
             </PrivacyValue>
           </p>
           <p className="mt-1.5 text-[12px] text-ink-muted">
             {wealthSeries.length >= 2
-              ? `${formatYearMonthShort(wealthSeries[0]!.month)} – ${formatYearMonthShort(wealthSeries[wealthSeries.length - 1]!.month)}`
-              : 'Need at least 2 months'}
+              ? `${formatYearMonthShort(wealthSeries[0]!.month, lang)} – ${formatYearMonthShort(wealthSeries[wealthSeries.length - 1]!.month, lang)}`
+              : t.insights.needTwoMonths}
           </p>
         </div>
 
         <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
-          <h2 className="text-[12px] font-medium text-ink-muted">Average monthly growth</h2>
+          <h2 className="text-[12px] font-medium text-ink-muted">
+            {t.insights.avgMonthlyGrowth}
+          </h2>
           <p
-            className={`mt-2 text-[26px] leading-tight font-bold tracking-[-0.02em] md:text-[28px] ${
+            className={`mt-2 text-[21px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap tabular-nums sm:text-[23px] md:text-[20px] lg:text-[24px] xl:text-[26px] ${
               periodStats.avgMonthlyGrowth === null
                 ? 'text-ink-primary'
                 : periodStats.avgMonthlyGrowth >= 0
@@ -260,21 +305,23 @@ export const InsightsPage: React.FC = () => {
             <PrivacyValue>
               {periodStats.avgMonthlyGrowth === null
                 ? '—'
-                : formatSignedIDR(periodStats.avgMonthlyGrowth)}
+                : formatSignedCurrency(periodStats.avgMonthlyGrowth, currency, lang)}
             </PrivacyValue>
           </p>
           <p className="mt-1.5 text-[12px] text-ink-muted">
-            Across selected {insightsRange} window
+            {t.insights.acrossWindow(insightsRange)}
           </p>
         </div>
 
         <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
-          <h2 className="text-[12px] font-medium text-ink-muted">Current monthly burn</h2>
-          <p className="mt-2 text-[26px] leading-tight font-bold tracking-[-0.02em] text-debt-walnut md:text-[28px]">
-            <PrivacyValue>{formatIDR(debtTotals.monthlyBurn)}</PrivacyValue>
+          <h2 className="text-[12px] font-medium text-ink-muted">
+            {t.insights.currentMonthlyBurn}
+          </h2>
+          <p className="mt-2 text-[21px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap text-debt-walnut tabular-nums sm:text-[23px] md:text-[20px] lg:text-[24px] xl:text-[26px]">
+            <PrivacyValue>{formatCurrency(debtTotals.monthlyBurn, currency, lang)}</PrivacyValue>
           </p>
           <p className="mt-1.5 text-[12px] text-ink-muted tabular-nums">
-            30-day equivalent · {debtTotals.activeCount} active
+            {t.insights.thirtyDayActiveCount(debtTotals.activeCount)}
           </p>
         </div>
       </section>
@@ -285,36 +332,42 @@ export const InsightsPage: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
-                Wealth journey
+                {t.insights.wealthJourney}
               </h2>
               <p className="mt-0.5 text-[12px] text-ink-muted">
-                Total and liquidity tiers over time
+                {t.insights.wealthJourneySubtitle}
               </p>
             </div>
           </div>
 
           <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] font-medium text-ink-muted">
             <span className="inline-flex items-center gap-1.5 text-ink-primary">
-              <span className="h-2 w-2 rounded-full bg-ink-slate" aria-hidden="true" />
-              Total
+              <span
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: chart.totalLine }}
+                aria-hidden="true"
+              />
+              {t.insights.total}
             </span>
             {LIQUIDITY_TIERS.map((tier) => (
               <span key={tier} className="inline-flex items-center gap-1.5">
                 <span
                   className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: TIER_META[tier].line }}
+                  style={{ backgroundColor: chart.tierLines[tier] }}
                   aria-hidden="true"
                 />
-                {TIER_META[tier].label}
+                {getTierMeta(tier, lang).label}
               </span>
             ))}
           </div>
 
           {snapshots.length === 0 || wealthSeries.length === 0 ? (
             <div className="mt-4 flex h-[260px] flex-col items-center justify-center rounded-xl border border-dashed border-border-hairline px-6 text-center md:h-[280px]">
-              <p className="text-[13px] font-medium text-ink-primary">No wealth history yet</p>
+              <p className="text-[13px] font-medium text-ink-primary">
+                {t.insights.noWealthHistoryTitle}
+              </p>
               <p className="mt-1 max-w-[280px] text-[12px] text-ink-muted">
-                Record account snapshots to see total and tier trends over time.
+                {t.insights.noWealthHistoryDesc}
               </p>
             </div>
           ) : (
@@ -324,82 +377,98 @@ export const InsightsPage: React.FC = () => {
                   data={wealthSeries}
                   margin={{ top: 8, right: 12, bottom: 4, left: 4 }}
                 >
-                  <CartesianGrid horizontal vertical={false} stroke="#ECEEF2" />
+                  <CartesianGrid horizontal vertical={false} stroke={chart.gridStroke} />
                   <XAxis
                     dataKey="month"
-                    tickFormatter={formatYearMonthShort}
+                    tickFormatter={(v: string) => formatYearMonthShort(v, lang)}
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fill: '#6B7280', fontSize: 12 }}
+                    tick={{ fill: chart.tickFill, fontSize: 12 }}
                     dy={8}
                   />
                   <YAxis
-                    tickFormatter={(v: number) => formatCompactIDR(v)}
+                    tickFormatter={(v: number) => formatCompactCurrency(v, currency, lang)}
                     axisLine={false}
                     tickLine={false}
                     width={76}
-                    tick={{ fill: '#6B7280', fontSize: 12 }}
+                    tick={{ fill: chart.tickFill, fontSize: 12 }}
                   />
                   <Tooltip
-                    content={<WealthJourneyTooltip />}
-                    cursor={{ stroke: '#E6E8EC', strokeWidth: 1 }}
+                    content={
+                      <WealthJourneyTooltip
+                        chart={chart}
+                        currency={currency}
+                        lang={lang}
+                        t={t}
+                      />
+                    }
+                    cursor={{ stroke: chart.cursorStroke, strokeWidth: 1 }}
                   />
                   <Line
                     type="monotone"
                     dataKey="total"
-                    stroke="#1F2937"
+                    stroke={chart.totalLine}
                     strokeWidth={2}
-                    dot={wealthSeries.length === 1 ? { r: 3.5, fill: '#1F2937', strokeWidth: 0 } : false}
-                    activeDot={{ r: 4, fill: '#1F2937', stroke: '#FFFFFF', strokeWidth: 2 }}
+                    dot={
+                      wealthSeries.length === 1
+                        ? { r: 3.5, fill: chart.totalLine, strokeWidth: 0 }
+                        : false
+                    }
+                    activeDot={{
+                      r: 4,
+                      fill: chart.totalLine,
+                      stroke: chart.dotRingStroke,
+                      strokeWidth: 2,
+                    }}
                   />
                   <Line
                     type="monotone"
                     dataKey="full_liquid"
-                    stroke={TIER_META.full_liquid.line}
+                    stroke={chart.tierLines.full_liquid}
                     strokeWidth={2}
                     dot={
                       wealthSeries.length === 1
-                        ? { r: 3.5, fill: TIER_META.full_liquid.line, strokeWidth: 0 }
+                        ? { r: 3.5, fill: chart.tierLines.full_liquid, strokeWidth: 0 }
                         : false
                     }
                     activeDot={{
                       r: 3.5,
-                      fill: TIER_META.full_liquid.line,
-                      stroke: '#FFFFFF',
+                      fill: chart.tierLines.full_liquid,
+                      stroke: chart.dotRingStroke,
                       strokeWidth: 2,
                     }}
                   />
                   <Line
                     type="monotone"
                     dataKey="semi_liquid"
-                    stroke={TIER_META.semi_liquid.line}
+                    stroke={chart.tierLines.semi_liquid}
                     strokeWidth={2}
                     dot={
                       wealthSeries.length === 1
-                        ? { r: 3.5, fill: TIER_META.semi_liquid.line, strokeWidth: 0 }
+                        ? { r: 3.5, fill: chart.tierLines.semi_liquid, strokeWidth: 0 }
                         : false
                     }
                     activeDot={{
                       r: 3.5,
-                      fill: TIER_META.semi_liquid.line,
-                      stroke: '#FFFFFF',
+                      fill: chart.tierLines.semi_liquid,
+                      stroke: chart.dotRingStroke,
                       strokeWidth: 2,
                     }}
                   />
                   <Line
                     type="monotone"
                     dataKey="non_liquid"
-                    stroke={TIER_META.non_liquid.line}
+                    stroke={chart.tierLines.non_liquid}
                     strokeWidth={2}
                     dot={
                       wealthSeries.length === 1
-                        ? { r: 3.5, fill: TIER_META.non_liquid.line, strokeWidth: 0 }
+                        ? { r: 3.5, fill: chart.tierLines.non_liquid, strokeWidth: 0 }
                         : false
                     }
                     activeDot={{
                       r: 3.5,
-                      fill: TIER_META.non_liquid.line,
-                      stroke: '#FFFFFF',
+                      fill: chart.tierLines.non_liquid,
+                      stroke: chart.dotRingStroke,
                       strokeWidth: 2,
                     }}
                   />
@@ -412,18 +481,20 @@ export const InsightsPage: React.FC = () => {
         <section className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
           <div>
             <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
-              Monthly wealth growth
+              {t.insights.monthlyWealthGrowth}
             </h2>
             <p className="mt-0.5 text-[12px] text-ink-muted">
-              Month-over-month change in total wealth
+              {t.insights.monthlyWealthGrowthSubtitle}
             </p>
           </div>
 
           {growthBars.length === 0 ? (
             <div className="mt-7 flex h-[260px] flex-col items-center justify-center rounded-xl border border-dashed border-border-hairline px-6 text-center md:h-[280px]">
-              <p className="text-[13px] font-medium text-ink-primary">Not enough data yet</p>
+              <p className="text-[13px] font-medium text-ink-primary">
+                {t.insights.notEnoughDataTitle}
+              </p>
               <p className="mt-1 max-w-[280px] text-[12px] text-ink-muted">
-                Need at least 2 months of snapshots to compare monthly growth.
+                {t.insights.notEnoughDataDesc}
               </p>
             </div>
           ) : (
@@ -433,32 +504,32 @@ export const InsightsPage: React.FC = () => {
                   data={growthBars}
                   margin={{ top: 8, right: 12, bottom: 4, left: 4 }}
                 >
-                  <CartesianGrid horizontal vertical={false} stroke="#ECEEF2" />
+                  <CartesianGrid horizontal vertical={false} stroke={chart.gridStroke} />
                   <XAxis
                     dataKey="month"
-                    tickFormatter={formatYearMonthShort}
+                    tickFormatter={(v: string) => formatYearMonthShort(v, lang)}
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fill: '#6B7280', fontSize: 12 }}
+                    tick={{ fill: chart.tickFill, fontSize: 12 }}
                     dy={8}
                   />
                   <YAxis
-                    tickFormatter={(v: number) => formatCompactIDR(v)}
+                    tickFormatter={(v: number) => formatCompactCurrency(v, currency, lang)}
                     axisLine={false}
                     tickLine={false}
                     width={76}
-                    tick={{ fill: '#6B7280', fontSize: 12 }}
+                    tick={{ fill: chart.tickFill, fontSize: 12 }}
                   />
-                  <ReferenceLine y={0} stroke="#E6E8EC" />
+                  <ReferenceLine y={0} stroke={chart.referenceStroke} />
                   <Tooltip
-                    content={<MonthlyGrowthTooltip />}
-                    cursor={{ fill: '#F6F7F9' }}
+                    content={<MonthlyGrowthTooltip currency={currency} lang={lang} />}
+                    cursor={{ fill: chart.cursorBarFill }}
                   />
                   <Bar dataKey="delta" radius={[6, 6, 0, 0]} maxBarSize={36}>
                     {growthBars.map((entry) => (
                       <Cell
                         key={entry.month}
-                        fill={entry.delta >= 0 ? '#059669' : '#DC2626'}
+                        fill={entry.delta >= 0 ? chart.deltaUp : chart.deltaDown}
                       />
                     ))}
                   </Bar>
@@ -474,18 +545,20 @@ export const InsightsPage: React.FC = () => {
         <section className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
           <div>
             <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
-              Monthly burn trend
+              {t.insights.monthlyBurnTrend}
             </h2>
             <p className="mt-0.5 text-[12px] text-ink-muted">
-              Active self-debt monthly burn (30-day equivalent)
+              {t.insights.monthlyBurnTrendSubtitle}
             </p>
           </div>
 
           {selfDebtItems.length === 0 || debtHistory.length === 0 ? (
             <div className="mt-4 flex h-[240px] flex-col items-center justify-center rounded-xl border border-dashed border-border-hairline px-6 text-center md:h-[260px]">
-              <p className="text-[13px] font-medium text-ink-primary">No self-debt history yet</p>
+              <p className="text-[13px] font-medium text-ink-primary">
+                {t.insights.noDebtHistoryTitle}
+              </p>
               <p className="mt-1 max-w-[280px] text-[12px] text-ink-muted">
-                Add a purchase in Self-Debt to track your monthly burn trend.
+                {t.insights.noDebtHistoryDesc}
               </p>
             </div>
           ) : (
@@ -495,33 +568,42 @@ export const InsightsPage: React.FC = () => {
                   data={debtHistory}
                   margin={{ top: 8, right: 12, bottom: 4, left: 4 }}
                 >
-                  <CartesianGrid horizontal vertical={false} stroke="#ECEEF2" />
+                  <CartesianGrid horizontal vertical={false} stroke={chart.gridStroke} />
                   <XAxis
                     dataKey="month"
-                    tickFormatter={formatYearMonthShort}
+                    tickFormatter={(v: string) => formatYearMonthShort(v, lang)}
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fill: '#6B7280', fontSize: 12 }}
+                    tick={{ fill: chart.tickFill, fontSize: 12 }}
                     dy={8}
                   />
                   <YAxis
-                    tickFormatter={(v: number) => formatCompactIDR(v)}
+                    tickFormatter={(v: number) => formatCompactCurrency(v, currency, lang)}
                     axisLine={false}
                     tickLine={false}
                     width={76}
-                    tick={{ fill: '#6B7280', fontSize: 12 }}
+                    tick={{ fill: chart.tickFill, fontSize: 12 }}
                   />
                   <Tooltip
-                    content={<BurnTrendTooltip />}
-                    cursor={{ stroke: '#E6E8EC', strokeWidth: 1 }}
+                    content={<BurnTrendTooltip currency={currency} lang={lang} t={t} />}
+                    cursor={{ stroke: chart.cursorStroke, strokeWidth: 1 }}
                   />
                   <Line
                     type="monotone"
                     dataKey="monthlyBurn"
-                    stroke="#8B5A2B"
+                    stroke={chart.debtBurnLine}
                     strokeWidth={2}
-                    dot={debtHistory.length === 1 ? { r: 3.5, fill: '#8B5A2B', strokeWidth: 0 } : false}
-                    activeDot={{ r: 4, fill: '#8B5A2B', stroke: '#FFFFFF', strokeWidth: 2 }}
+                    dot={
+                      debtHistory.length === 1
+                        ? { r: 3.5, fill: chart.debtBurnLine, strokeWidth: 0 }
+                        : false
+                    }
+                    activeDot={{
+                      r: 4,
+                      fill: chart.debtBurnLine,
+                      stroke: chart.dotRingStroke,
+                      strokeWidth: 2,
+                    }}
                   />
                 </LineChart>
               </ResponsiveContainer>
@@ -532,18 +614,20 @@ export const InsightsPage: React.FC = () => {
         <section className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
           <div>
             <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">
-              Active self-debt items
+              {t.insights.activeSelfDebtItems}
             </h2>
             <p className="mt-0.5 text-[12px] text-ink-muted">
-              Count of active purchases per month
+              {t.insights.activeSelfDebtItemsSubtitle}
             </p>
           </div>
 
           {selfDebtItems.length === 0 || debtHistory.length === 0 ? (
             <div className="mt-4 flex h-[240px] flex-col items-center justify-center rounded-xl border border-dashed border-border-hairline px-6 text-center md:h-[260px]">
-              <p className="text-[13px] font-medium text-ink-primary">No active items tracked yet</p>
+              <p className="text-[13px] font-medium text-ink-primary">
+                {t.insights.noActiveItemsTitle}
+              </p>
               <p className="mt-1 max-w-[280px] text-[12px] text-ink-muted">
-                Active purchase counts appear here once you add self-debt items.
+                {t.insights.noActiveItemsDesc}
               </p>
             </div>
           ) : (
@@ -553,13 +637,13 @@ export const InsightsPage: React.FC = () => {
                   data={debtHistory}
                   margin={{ top: 20, right: 12, bottom: 4, left: 4 }}
                 >
-                  <CartesianGrid horizontal vertical={false} stroke="#ECEEF2" />
+                  <CartesianGrid horizontal vertical={false} stroke={chart.gridStroke} />
                   <XAxis
                     dataKey="month"
-                    tickFormatter={formatYearMonthShort}
+                    tickFormatter={(v: string) => formatYearMonthShort(v, lang)}
                     axisLine={false}
                     tickLine={false}
-                    tick={{ fill: '#6B7280', fontSize: 12 }}
+                    tick={{ fill: chart.tickFill, fontSize: 12 }}
                     dy={8}
                   />
                   <YAxis
@@ -567,22 +651,22 @@ export const InsightsPage: React.FC = () => {
                     axisLine={false}
                     tickLine={false}
                     width={36}
-                    tick={{ fill: '#6B7280', fontSize: 12 }}
+                    tick={{ fill: chart.tickFill, fontSize: 12 }}
                   />
                   <Tooltip
-                    content={<ActiveCountTooltip />}
-                    cursor={{ fill: '#F6F7F9' }}
+                    content={<ActiveCountTooltip lang={lang} t={t} />}
+                    cursor={{ fill: chart.cursorBarFill }}
                   />
                   <Bar
                     dataKey="activeItemCount"
-                    fill="#B08968"
+                    fill={chart.debtActiveBar}
                     radius={[6, 6, 0, 0]}
                     maxBarSize={36}
                   >
                     <LabelList
                       dataKey="activeItemCount"
                       position="top"
-                      fill="#111111"
+                      fill={chart.labelFill}
                       fontSize={12}
                       fontWeight={600}
                     />

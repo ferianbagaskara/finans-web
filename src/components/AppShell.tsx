@@ -10,10 +10,13 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useFinansStore, type FinansTab } from '../store/useFinansStore';
+import { useI18n } from '../store/useLanguageStore';
 import { ConflictBanner } from './ConflictBanner';
 import { DataExportsModal } from './DataExportsModal';
 import { FocusRefreshBanner } from './FocusRefreshBanner';
+import { LanguageToggleButton } from './LanguageToggleButton';
 import { FinansLogo } from './Logo';
+import { ThemeToggleButton } from './ThemeToggleButton';
 
 interface NavItem {
   id: FinansTab;
@@ -43,6 +46,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   dataExportsOpen,
   onDataExportsOpenChange,
 }) => {
+  const { t } = useI18n();
   const activeTab = useFinansStore((s) => s.activeTab);
   const setActiveTab = useFinansStore((s) => s.setActiveTab);
   const privacyBlur = useFinansStore((s) => s.privacyBlur);
@@ -57,17 +61,17 @@ export const AppShell: React.FC<AppShellProps> = ({
   const setFileMenuOpen = onDataExportsOpenChange ?? setInternalFileMenuOpen;
 
   const isSelfDebtTab = activeTab === 'self_debt';
-  const primaryCtaLabel = isSelfDebtTab ? 'Add purchase' : 'Update balances';
+  const primaryCtaLabel = isSelfDebtTab ? t.shell.addPurchase : t.shell.updateBalances;
   const handlePrimaryCta = isSelfDebtTab ? onOpenAddPurchase : onOpenBulkUpdate;
 
   const statusLabel = (() => {
     if (fileConnectionStatus === 'connected') {
-      return isDirty ? `${fileName} · Saving` : `${fileName} · Local`;
+      return isDirty ? t.shell.statusSaving(fileName) : t.shell.statusLocal(fileName);
     }
     if (fileConnectionStatus === 'needs_permission') {
-      return `Reconnect ${fileName}`;
+      return t.shell.statusReconnect(fileName);
     }
-    return isDirty ? `${fileName} · Unsaved` : `${fileName} · Browser copy`;
+    return isDirty ? t.shell.statusUnsaved(fileName) : t.shell.statusBrowserCopy(fileName);
   })();
 
   const statusDotColor = (() => {
@@ -80,30 +84,30 @@ export const AppShell: React.FC<AppShellProps> = ({
   return (
     <div className="min-h-screen bg-canvas text-ink-primary">
       <header className="sticky top-0 z-30 border-b border-border-hairline/70 bg-canvas/95">
-        <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-3 px-4 py-3 md:px-6 md:py-4">
+        <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-2 px-4 py-3 md:gap-3 md:px-6 md:py-4">
           {/* Left: Brand Lockup + Quiet File Status */}
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2.5 lg:gap-3">
             <FinansLogo markSize={24} className="shrink-0" />
             <button
               type="button"
               onClick={() => setFileMenuOpen(true)}
               aria-expanded={fileMenuOpen}
-              aria-label={`Data and export options (${statusLabel})`}
-              className="hidden cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-surface px-2.5 py-1 text-[12px] font-medium text-ink-muted transition-colors hover:text-ink-primary sm:inline-flex"
+              aria-label={t.shell.dataMenuAria(statusLabel)}
+              className="hidden cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-elevated px-2.5 py-1 text-[12px] font-medium text-ink-muted transition-colors hover:text-ink-primary sm:inline-flex"
             >
               <span
                 className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusDotColor}`}
                 aria-hidden="true"
               />
-              <span className="max-w-[180px] truncate">{statusLabel}</span>
+              <span className="max-w-[140px] truncate lg:max-w-[180px]">{statusLabel}</span>
               <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
             </button>
           </div>
 
           {/* Center: Desktop Floating Pill Nav Dock */}
           <nav
-            aria-label="Primary navigation"
-            className="hidden items-center gap-1 rounded-full border border-border-hairline bg-surface p-1 md:flex"
+            aria-label={t.nav.primaryAria}
+            className="hidden items-center gap-1 rounded-full border border-border-hairline bg-elevated p-1 md:flex"
           >
             {NAV_ITEMS.map((item) => {
               const active = activeTab === item.id;
@@ -113,9 +117,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                   type="button"
                   aria-current={active ? 'page' : undefined}
                   onClick={() => setActiveTab(item.id)}
-                  className={`cursor-pointer rounded-full px-4 py-1.5 text-[13px] font-medium transition-colors ${
+                  className={`cursor-pointer whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors lg:px-4 ${
                     active
-                      ? 'bg-ink-slate text-white'
+                      ? 'bg-pill-active text-pill-active-ink'
                       : 'text-ink-muted hover:text-ink-primary'
                   }`}
                 >
@@ -125,14 +129,14 @@ export const AppShell: React.FC<AppShellProps> = ({
             })}
           </nav>
 
-          {/* Right: Privacy Blur + Single Sunny Marigold Primary CTA */}
-          <div className="flex shrink-0 items-center gap-2">
+          {/* Right: Language + Theme + Privacy Blur + Single Sunny Marigold Primary CTA */}
+          <div className="flex shrink-0 items-center gap-1.5 md:gap-2">
             <button
               type="button"
               onClick={() => setFileMenuOpen(true)}
               aria-expanded={fileMenuOpen}
-              aria-label={`Data and export options (${statusLabel})`}
-              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-surface text-ink-muted hover:text-ink-primary sm:hidden"
+              aria-label={t.shell.dataMenuAria(statusLabel)}
+              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-elevated text-ink-muted hover:text-ink-primary sm:hidden"
             >
               <span
                 className={`h-2 w-2 rounded-full ${statusDotColor}`}
@@ -140,13 +144,17 @@ export const AppShell: React.FC<AppShellProps> = ({
               />
             </button>
 
+            <LanguageToggleButton />
+
+            <ThemeToggleButton />
+
             <button
               type="button"
               onClick={togglePrivacyBlur}
               aria-pressed={privacyBlur}
-              aria-label={privacyBlur ? 'Show balances' : 'Hide balances'}
-              title={privacyBlur ? 'Show balances (Shift+H)' : 'Hide balances (Shift+H)'}
-              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-surface text-ink-muted transition-colors hover:text-ink-primary md:h-9 md:w-9"
+              aria-label={privacyBlur ? t.shell.showBalances : t.shell.hideBalances}
+              title={privacyBlur ? t.shell.showBalancesTitle : t.shell.hideBalancesTitle}
+              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-elevated text-ink-muted transition-colors hover:text-ink-primary md:h-9 md:w-9"
             >
               {privacyBlur ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -159,10 +167,10 @@ export const AppShell: React.FC<AppShellProps> = ({
               type="button"
               onClick={handlePrimaryCta}
               aria-label={primaryCtaLabel}
-              className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-cta-marigold px-3 text-[13px] font-semibold text-ink-primary transition-colors hover:bg-[#eab024] md:h-9 md:px-4"
+              className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-cta-marigold px-3 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-[#E5A91E] md:h-9 md:px-4"
             >
               <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
-              <span className="hidden md:inline">{primaryCtaLabel}</span>
+              <span className="hidden lg:inline">{primaryCtaLabel}</span>
             </button>
           </div>
         </div>
@@ -176,7 +184,7 @@ export const AppShell: React.FC<AppShellProps> = ({
 
       {/* Mobile Fixed Bottom Tab Bar */}
       <nav
-        aria-label="Mobile navigation"
+        aria-label={t.nav.mobileAria}
         className="fixed right-0 bottom-0 left-0 z-30 border-t border-border-hairline bg-surface pb-[env(safe-area-inset-bottom)] md:hidden"
       >
         <div className="grid grid-cols-4 gap-1 px-2 py-1.5">
@@ -190,7 +198,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 aria-current={active ? 'page' : undefined}
                 onClick={() => setActiveTab(item.id)}
                 className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-medium transition-colors ${
-                  active ? 'bg-ink-slate text-white' : 'text-ink-muted'
+                  active ? 'bg-pill-active text-pill-active-ink' : 'text-ink-muted'
                 }`}
               >
                 <Icon className="h-4 w-4" aria-hidden="true" />

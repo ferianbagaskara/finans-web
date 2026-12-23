@@ -1,4 +1,5 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
+import { DEFAULT_CURRENCY, type CurrencyCode } from '../engine/currency';
 import { todayISODate } from '../engine/dates';
 import { createEmptyFinanceData, parseFinansData } from '../engine/schema';
 import { closeSelfDebtEarly, reopenSelfDebtItem } from '../engine/selfDebt';
@@ -55,6 +56,10 @@ import {
   type FilePickerHost,
 } from '../storage/fileSystem';
 import { getDefaultKvStore, type KeyValueStore } from '../storage/kv';
+import { getTranslations } from '../i18n';
+import { useLanguageStore } from './useLanguageStore';
+
+const toastText = () => getTranslations(useLanguageStore.getState().lang).toasts;
 
 export type FinansTab = 'overview' | 'wealth' | 'self_debt' | 'insights';
 export type StorageMode = 'file_system' | 'fallback';
@@ -190,8 +195,9 @@ export interface FinansStoreState {
   continueWithRecentFile: () => Promise<boolean>;
   openLocalFile: () => Promise<boolean>;
   openDroppedFile: (input: DroppedJsonInput) => Promise<boolean>;
-  createNewFile: (suggestedName?: string) => Promise<boolean>;
+  createNewFile: (suggestedName?: string, currency?: CurrencyCode) => Promise<boolean>;
   saveAsNewLocalFile: (suggestedName?: string) => Promise<boolean>;
+  setCurrency: (currency: CurrencyCode) => Promise<void>;
   regrantFilePermission: () => Promise<boolean>;
   closeActiveDocument: () => void;
   disconnectLocalFile: () => Promise<void>;
@@ -342,10 +348,7 @@ export function createFinansStore(
                 nowIso: resolveNowIso(),
                 kv: resolveKv(),
               }).catch(() => {});
-              get().pushToast(
-                'Conflict detected: file changed externally. Save paused.',
-                'warning',
-              );
+              get().pushToast(toastText().conflictDetected, 'warning');
               throw err;
             }
             throw err;
@@ -530,7 +533,7 @@ export function createFinansStore(
           isDocumentOpen: true,
           activeTab: 'overview',
         });
-        get().pushToast(`Opened ${fallback.fileName}`, 'success');
+        get().pushToast(toastText().openedFile(fallback.fileName), 'success');
         return true;
       },
 
@@ -569,7 +572,7 @@ export function createFinansStore(
           isDocumentOpen: true,
           activeTab: 'overview',
         });
-        get().pushToast(`Connected ${picked.fileName}`, 'success');
+        get().pushToast(toastText().connectedFile(picked.fileName), 'success');
         return true;
       },
 
@@ -600,7 +603,7 @@ export function createFinansStore(
               isDocumentOpen: true,
               activeTab: 'overview',
             });
-            get().pushToast(`Connected ${result.fileName}`, 'success');
+            get().pushToast(toastText().connectedFile(result.fileName), 'success');
             return true;
           }
 
@@ -612,10 +615,13 @@ export function createFinansStore(
         return true;
       },
 
-      createNewFile: async (suggestedName = DEFAULT_FINANS_FILENAME) => {
+      createNewFile: async (
+        suggestedName = DEFAULT_FINANS_FILENAME,
+        currency: CurrencyCode = DEFAULT_CURRENCY,
+      ) => {
         const kv = resolveKv();
         const nowIso = resolveNowIso();
-        const emptyData = createEmptyFinanceData(nowIso);
+        const emptyData = createEmptyFinanceData(nowIso, currency);
 
         if (get().storageMode === 'file_system') {
           const picked = await pickSaveFinansFile(emptyData, {
@@ -651,7 +657,7 @@ export function createFinansStore(
             isDocumentOpen: true,
             activeTab: 'overview',
           });
-          get().pushToast(`Created ${picked.fileName}`, 'success');
+          get().pushToast(toastText().createdFile(picked.fileName), 'success');
           return true;
         }
 
@@ -681,7 +687,7 @@ export function createFinansStore(
           activeTab: 'overview',
         });
         get().pushToast(
-          `Created ${workingCopy.fileName}. Export to save a local copy.`,
+          toastText().createdFallbackFile(workingCopy.fileName),
           'info',
         );
         return true;
@@ -723,7 +729,7 @@ export function createFinansStore(
           },
           isDocumentOpen: true,
         });
-        get().pushToast(`Saved to ${picked.fileName}`, 'success');
+        get().pushToast(toastText().savedToFile(picked.fileName), 'success');
         return true;
       },
 
@@ -736,7 +742,7 @@ export function createFinansStore(
 
         const permission = await requestFileHandlePermission(handle, 'readwrite');
         if (permission !== 'granted') {
-          get().pushToast('File access permission was not granted.', 'warning');
+          get().pushToast(toastText().permissionDenied, 'warning');
           return false;
         }
 
@@ -765,7 +771,7 @@ export function createFinansStore(
           isDocumentOpen: true,
           activeTab: 'overview',
         });
-        get().pushToast(`Reconnected ${readResult.fileName}`, 'success');
+        get().pushToast(toastText().reconnectedFile(readResult.fileName), 'success');
         return true;
       },
 
@@ -813,7 +819,7 @@ export function createFinansStore(
             : null,
           isDirty: fallback ? fallback.isDirty : false,
         });
-        get().pushToast('Disconnected local file.', 'info');
+        get().pushToast(toastText().disconnectedFile, 'info');
       },
 
       importFallbackJson: async (input) => {
@@ -849,7 +855,7 @@ export function createFinansStore(
           isDocumentOpen: true,
           activeTab: 'overview',
         });
-        get().pushToast(`Imported ${workingCopy.fileName}`, 'success');
+        get().pushToast(toastText().importedFile(workingCopy.fileName), 'success');
       },
 
       exportFallbackJson: async (filename) => {
@@ -873,7 +879,7 @@ export function createFinansStore(
             isDirty: false,
           },
         });
-        get().pushToast(`Exported ${exported.fileName}`, 'success');
+        get().pushToast(toastText().exportedFile(exported.fileName), 'success');
         return { blob: exported.blob, filename: exported.fileName };
       },
 
@@ -934,7 +940,25 @@ export function createFinansStore(
           newerDiskFile: null,
           fileConnectionStatus: 'connected',
         });
-        get().pushToast(`Reloaded latest from ${readResult.fileName}`, 'success');
+        get().pushToast(toastText().reloadedFile(readResult.fileName), 'success');
+      },
+
+      setCurrency: async (currency) => {
+        const currentCurrency = get().data.meta.currency ?? DEFAULT_CURRENCY;
+        if (currentCurrency === currency) {
+          return;
+        }
+        await commitMutation((current) => ({
+          nextData: {
+            ...current,
+            meta: {
+              ...current.meta,
+              currency,
+            },
+          },
+          result: undefined,
+        }));
+        get().pushToast(toastText().currencyUpdated(currency), 'info');
       },
 
       overwriteDiskWithLocal: async () => {
@@ -951,7 +975,7 @@ export function createFinansStore(
               ...state.data.meta,
               revision: nextRevision,
               updatedAt: resolveNowIso(),
-              currency: 'IDR',
+              currency: state.data.meta.currency ?? DEFAULT_CURRENCY,
             },
           });
 
@@ -973,7 +997,7 @@ export function createFinansStore(
               conflict: null,
               newerDiskFile: null,
             });
-            get().pushToast(`Saved local copy to ${state.fileName}`, 'success');
+            get().pushToast(toastText().savedLocalCopyTo(state.fileName), 'success');
           } catch (err) {
             set({ isSaving: false });
             throw err;
@@ -990,7 +1014,7 @@ export function createFinansStore(
           asOfDate: dateStamp,
           downloadTrigger: deps.downloadTrigger,
         });
-        get().pushToast(`Downloaded ${result.filename}`, 'info');
+        get().pushToast(toastText().downloadedFile(result.filename), 'info');
         return result;
       },
 
@@ -1001,7 +1025,7 @@ export function createFinansStore(
           asOfDate: dateStamp,
           downloadTrigger: deps.downloadTrigger,
         });
-        get().pushToast(`Exported ${result.filename}`, 'success');
+        get().pushToast(toastText().exportedFile(result.filename), 'success');
         return result;
       },
 
@@ -1012,7 +1036,7 @@ export function createFinansStore(
           asOfDate: dateStamp,
           downloadTrigger: deps.downloadTrigger,
         });
-        get().pushToast(`Exported ${result.filename}`, 'success');
+        get().pushToast(toastText().exportedFile(result.filename), 'success');
         return result;
       },
 
@@ -1023,7 +1047,7 @@ export function createFinansStore(
           asOfDate: dateStamp,
           downloadTrigger: deps.downloadTrigger,
         });
-        get().pushToast(`Exported ${result.filename}`, 'success');
+        get().pushToast(toastText().exportedFile(result.filename), 'success');
         return result;
       },
 

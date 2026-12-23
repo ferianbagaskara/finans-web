@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SUPPORTED_CURRENCIES } from './currency';
 import {
   createEmptyFinanceData,
   MAX_FINANS_AMOUNT,
@@ -118,6 +119,34 @@ describe('schema', () => {
       selfDebtItems: [],
     });
     expect(safeParseFinansData(empty).success).toBe(true);
+  });
+
+  it('defaults omitted meta.currency to IDR for backward compatibility and validates all 8 currencies', () => {
+    const legacy = {
+      schemaVersion: 1,
+      meta: {
+        revision: 2,
+        updatedAt: '2026-12-22T09:00:00.000Z',
+      },
+      accounts: [],
+      snapshots: [],
+      selfDebtItems: [],
+    };
+    const parsedLegacy = parseFinansData(legacy);
+    expect(parsedLegacy.meta.currency).toBe('IDR');
+
+    for (const code of SUPPORTED_CURRENCIES) {
+      const data = createEmptyFinanceData('2026-12-22T09:00:00.000Z', code);
+      expect(data.meta.currency).toBe(code);
+      expect(safeParseFinansData(data).success).toBe(true);
+    }
+
+    expect(
+      safeParseFinansData({
+        ...legacy,
+        meta: { ...legacy.meta, currency: 'BTC' },
+      }).success,
+    ).toBe(false);
   });
 
   it('rejects oversized JSON payloads over 10 MB', () => {

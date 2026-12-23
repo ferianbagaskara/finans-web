@@ -1,12 +1,23 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { Plus, X } from 'lucide-react';
+import { DEFAULT_CURRENCY, getCurrencySymbol } from '../engine/currency';
 import { isValidISODate, todayISODate } from '../engine/dates';
 import { LIQUIDITY_TIERS, type Account } from '../engine/types';
 import { computeWealthSummary } from '../engine/wealth';
-import { formatIDR, formatShortDate, formatSignedIDR, TIER_META } from '../lib/format';
-import { formatIdrInput, formatLiveIdrString, parseIdrInput } from '../lib/idrInput';
+import {
+  formatCurrency,
+  formatShortDate,
+  formatSignedCurrency,
+  getTierMeta,
+} from '../lib/format';
+import {
+  formatAmountInput,
+  formatLiveAmountString,
+  parseAmountInput,
+} from '../lib/idrInput';
 import { useFinansStore, type BulkBalanceUpdateEntry } from '../store/useFinansStore';
+import { useI18n } from '../store/useLanguageStore';
 
 interface BulkUpdateDrawerProps {
   open: boolean;
@@ -19,8 +30,11 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
   onOpenChange,
   onOpenAddAccount,
 }) => {
+  const { lang, t } = useI18n();
   const accounts = useFinansStore((s) => s.data.accounts);
   const snapshots = useFinansStore((s) => s.data.snapshots);
+  const currency = useFinansStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
+  const currencySymbol = getCurrencySymbol(currency);
   const bulkUpdateBalances = useFinansStore((s) => s.bulkUpdateBalances);
   const pushToast = useFinansStore((s) => s.pushToast);
 
@@ -30,6 +44,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
 
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const saveButtonRef = useRef<HTMLButtonElement | null>(null);
+  const prevLangRef = useRef(lang);
 
   const today = todayISODate();
 
@@ -42,10 +57,10 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
   const orderedGroups = useMemo(() => {
     return LIQUIDITY_TIERS.map((tier) => ({
       tier,
-      meta: TIER_META[tier],
+      meta: getTierMeta(tier, lang),
       views: summary.byTier[tier].accounts,
     }));
-  }, [summary]);
+  }, [summary, lang]);
 
   const orderedAccountIds = useMemo(() => {
     const ids: string[] = [];
@@ -76,13 +91,33 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
     const nextDrafts: Record<string, string> = {};
     for (const group of orderedGroups) {
       for (const view of group.views) {
-        nextDrafts[view.account.id] = formatIdrInput(view.balance);
+        nextDrafts[view.account.id] = formatAmountInput(view.balance, lang);
       }
     }
     setDrafts(nextDrafts);
     setSnapshotDate(todayISODate());
     setIsSaving(false);
+    prevLangRef.current = lang;
   }, [open]);
+
+  // Reformat existing draft strings if user switches language while drawer is open
+  useEffect(() => {
+    if (!open) {
+      prevLangRef.current = lang;
+      return;
+    }
+    if (prevLangRef.current === lang) return;
+    const oldLang = prevLangRef.current;
+    prevLangRef.current = lang;
+    setDrafts((prev) => {
+      const next: Record<string, string> = {};
+      for (const [key, raw] of Object.entries(prev)) {
+        const parsed = parseAmountInput(raw, oldLang);
+        next[key] = parsed === null ? '' : formatAmountInput(parsed, lang);
+      }
+      return next;
+    });
+  }, [open, lang]);
 
   useEffect(() => {
     if (!open) return;
@@ -93,14 +128,14 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
       for (const group of orderedGroups) {
         for (const view of group.views) {
           if (!(view.account.id in next)) {
-            next[view.account.id] = formatIdrInput(view.balance);
+            next[view.account.id] = formatAmountInput(view.balance, lang);
             changed = true;
           }
         }
       }
       return changed ? next : prev;
     });
-  }, [open, orderedGroups, orderedAccountIds.length]);
+  }, [open, orderedGroups, orderedAccountIds.length, lang]);
 
   const { changedEntries, projectedTotal, projectedDelta, tierTotals } = useMemo(() => {
     const entries: BulkBalanceUpdateEntry[] = [];
@@ -114,7 +149,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
     for (const group of orderedGroups) {
       for (const view of group.views) {
         const raw = drafts[view.account.id];
-        const parsed = raw !== undefined ? parseIdrInput(raw) : view.balance;
+        const parsed = raw !== undefined ? parseAmountInput(raw, lang) : view.balance;
         const effective = parsed !== null ? parsed : view.balance;
         total += effective;
         byTier[group.tier] += effective;
@@ -130,7 +165,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
       projectedDelta: total - summary.total,
       tierTotals: byTier,
     };
-  }, [drafts, orderedGroups, summary.total]);
+  }, [drafts, orderedGroups, summary.total, lang]);
 
   const dateValid = isValidISODate(snapshotDate);
   const canSave = !isSaving && dateValid && changedEntries.length > 0;
@@ -140,11 +175,10 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
     setIsSaving(true);
     try {
       await bulkUpdateBalances(changedEntries, snapshotDate);
-      const count = changedEntries.length;
-      pushToast(`Updated ${count} ${count === 1 ? 'balance' : 'balances'}.`, 'success');
+      pushToast(t.bulkDrawer.updatedToast(changedEntries.length), 'success');
       onOpenChange(false);
     } catch {
-      pushToast('Could not save balance updates.', 'error');
+      pushToast(t.bulkDrawer.saveFailedToast, 'error');
     } finally {
       setIsSaving(false);
     }
@@ -183,7 +217,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/25" />
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/25 dark:bg-black/50" />
         <Dialog.Content
           onKeyDown={handleDrawerKeyDown}
           className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[520px] flex-col border-l border-border-hairline bg-surface outline-none"
@@ -192,14 +226,14 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
           <div className="flex items-start justify-between gap-3 border-b border-border-hairline px-5 py-4">
             <div className="min-w-0">
               <Dialog.Title className="text-[16px] font-semibold text-ink-primary">
-                Update balances
+                {t.bulkDrawer.title}
               </Dialog.Title>
               <Dialog.Description className="mt-0.5 text-[12px] text-ink-muted">
-                Enter current balances for any accounts you want to snapshot.
+                {t.bulkDrawer.description}
               </Dialog.Description>
             </div>
             <Dialog.Close
-              aria-label="Close update balances drawer"
+              aria-label={t.bulkDrawer.closeAria}
               className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-hairline text-ink-muted transition-colors hover:bg-canvas hover:text-ink-primary"
             >
               <X className="h-4 w-4" aria-hidden="true" />
@@ -212,14 +246,14 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
               htmlFor="bulk-snapshot-date"
               className="text-[12px] font-medium text-ink-muted"
             >
-              Snapshot date
+              {t.bulkDrawer.snapshotDate}
             </label>
             <input
               id="bulk-snapshot-date"
               type="date"
               value={snapshotDate}
               onChange={(e) => setSnapshotDate(e.target.value)}
-              className="rounded-xl border border-border-hairline bg-surface px-3 py-1.5 text-[13px] font-medium text-ink-primary tabular-nums focus-visible:outline-2 focus-visible:outline-ink-slate"
+              className="rounded-xl border border-border-hairline bg-elevated px-3 py-1.5 text-[13px] font-medium text-ink-primary tabular-nums focus-visible:outline-2 focus-visible:outline-ink-slate"
             />
           </div>
 
@@ -227,16 +261,14 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
           <div className="flex-1 overflow-y-auto px-5 py-4">
             {orderedAccountIds.length === 0 ? (
               <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-border-hairline px-6 py-10 text-center">
-                <p className="text-[13px] text-ink-muted">
-                  Add your first account to start recording balances.
-                </p>
+                <p className="text-[13px] text-ink-muted">{t.bulkDrawer.emptyPrompt}</p>
                 <button
                   type="button"
                   onClick={onOpenAddAccount}
-                  className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-cta-marigold px-4 py-2 text-[13px] font-semibold text-ink-primary hover:bg-[#eab024]"
+                  className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-cta-marigold px-4 py-2 text-[13px] font-semibold text-ink-on-bright hover:bg-[#E5A91E]"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
-                  Add account
+                  {t.bulkDrawer.addAccount}
                 </button>
               </div>
             ) : (
@@ -254,8 +286,8 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                           />
                           {group.meta.label}
                         </h3>
-                        <span className="text-[12px] font-medium text-ink-muted tabular-nums">
-                          {formatIDR(tierTotals[group.tier])}
+                        <span className="text-[12px] font-medium whitespace-nowrap text-ink-muted tabular-nums">
+                          {formatCurrency(tierTotals[group.tier], currency, lang)}
                         </span>
                       </div>
 
@@ -263,7 +295,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                         {group.views.map((view) => {
                           const idx = orderedAccountIds.indexOf(view.account.id);
                           const draftValue = drafts[view.account.id] ?? '';
-                          const parsed = parseIdrInput(draftValue);
+                          const parsed = parseAmountInput(draftValue, lang);
                           const base = baselineMap.get(view.account.id);
                           const rowDelta =
                             parsed !== null && base ? parsed - base.balance : 0;
@@ -281,15 +313,17 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                                   {view.account.name}
                                 </label>
                                 <p className="mt-0.5 text-[11px] text-ink-muted tabular-nums">
-                                  Prev {formatIDR(view.balance)} ·{' '}
-                                  {formatShortDate(view.updatedAt)}
+                                  {t.bulkDrawer.prevMeta(
+                                    formatCurrency(view.balance, currency, lang),
+                                    formatShortDate(view.updatedAt, lang),
+                                  )}
                                 </p>
                               </div>
 
                               <div className="flex flex-col items-end gap-1 sm:shrink-0">
-                                <div className="flex w-full items-center rounded-xl border border-border-hairline bg-canvas/40 px-3 py-1.5 focus-within:border-ink-slate focus-within:bg-surface sm:w-[190px]">
-                                  <span className="mr-1.5 text-[12px] font-medium text-ink-muted select-none">
-                                    Rp
+                                <div className="flex w-full items-center rounded-xl border border-border-hairline bg-elevated px-3 py-1.5 focus-within:border-ink-slate sm:w-[215px]">
+                                  <span className="mr-1.5 whitespace-nowrap text-[12px] font-medium text-ink-muted select-none">
+                                    {currencySymbol}
                                   </span>
                                   <input
                                     ref={(el) => {
@@ -297,11 +331,14 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                                     }}
                                     id={`bulk-input-${view.account.id}`}
                                     type="text"
-                                    inputMode="numeric"
+                                    inputMode="decimal"
                                     value={draftValue}
                                     onFocus={(e) => e.currentTarget.select()}
                                     onChange={(e) => {
-                                      const formatted = formatLiveIdrString(e.target.value);
+                                      const formatted = formatLiveAmountString(
+                                        e.target.value,
+                                        lang,
+                                      );
                                       setDrafts((prev) => ({
                                         ...prev,
                                         [view.account.id]: formatted,
@@ -314,11 +351,11 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                                 </div>
                                 {rowDelta !== 0 && (
                                   <span
-                                    className={`text-[11px] font-medium tabular-nums ${
+                                    className={`text-[11px] font-medium whitespace-nowrap tabular-nums ${
                                       rowDelta > 0 ? 'text-delta-up' : 'text-delta-down'
                                     }`}
                                   >
-                                    {formatSignedIDR(rowDelta)}
+                                    {formatSignedCurrency(rowDelta, currency, lang)}
                                   </span>
                                 )}
                               </div>
@@ -335,14 +372,14 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
 
           {orderedAccountIds.length > 0 && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-hairline bg-canvas/40 px-5 py-2.5">
-              <span className="text-[12px] text-ink-muted">Opened a new account?</span>
+              <span className="text-[12px] text-ink-muted">{t.bulkDrawer.openedNewAccount}</span>
               <button
                 type="button"
                 onClick={onOpenAddAccount}
                 className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full border border-border-hairline bg-surface px-3 py-1 text-[12px] font-medium text-ink-primary transition-colors hover:bg-canvas"
               >
                 <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Add new account</span>
+                <span>{t.bulkDrawer.addNewAccount}</span>
               </button>
             </div>
           )}
@@ -351,39 +388,39 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
           <div className="border-t border-border-hairline bg-surface px-5 py-4">
             <div className="flex items-baseline justify-between gap-3">
               <div>
-                <p className="text-[11px] font-medium text-ink-muted">Projected total</p>
-                <p className="mt-0.5 text-[20px] font-bold tracking-[-0.02em] text-ink-primary tabular-nums">
-                  {formatIDR(projectedTotal)}
+                <p className="text-[11px] font-medium text-ink-muted">
+                  {t.bulkDrawer.projectedTotal}
+                </p>
+                <p className="mt-0.5 text-[18px] sm:text-[20px] font-bold tracking-[-0.02em] whitespace-nowrap text-ink-primary tabular-nums">
+                  {formatCurrency(projectedTotal, currency, lang)}
                 </p>
               </div>
               <div className="text-right">
-                <p className="text-[11px] font-medium text-ink-muted">Change</p>
-                <p className={`mt-0.5 text-[14px] font-semibold tabular-nums ${deltaColor}`}>
+                <p className="text-[11px] font-medium text-ink-muted">{t.bulkDrawer.change}</p>
+                <p className={`mt-0.5 text-[13px] sm:text-[14px] font-semibold whitespace-nowrap tabular-nums ${deltaColor}`}>
                   {changedEntries.length === 0
-                    ? 'No changes'
-                    : formatSignedIDR(projectedDelta)}
+                    ? t.bulkDrawer.noChanges
+                    : formatSignedCurrency(projectedDelta, currency, lang)}
                 </p>
               </div>
             </div>
 
             <div className="mt-4 flex items-center justify-between gap-3">
               <span className="hidden text-[11px] text-ink-muted md:inline">
-                Enter next · Ctrl/Cmd+Enter save
+                {t.bulkDrawer.shortcutHint}
               </span>
               <div className="ml-auto flex items-center gap-2">
-                <Dialog.Close
-                  className="cursor-pointer rounded-full border border-border-hairline bg-surface px-4 py-2 text-[13px] font-medium text-ink-primary transition-colors hover:bg-canvas"
-                >
-                  Cancel
+                <Dialog.Close className="cursor-pointer rounded-full border border-border-hairline bg-surface px-4 py-2 text-[13px] font-medium text-ink-primary transition-colors hover:bg-canvas">
+                  {t.common.cancel}
                 </Dialog.Close>
                 <button
                   ref={saveButtonRef}
                   type="button"
                   disabled={!canSave}
                   onClick={() => void handleSave()}
-                  className="cursor-pointer rounded-full bg-cta-marigold px-5 py-2 text-[13px] font-semibold text-ink-primary transition-colors hover:bg-[#eab024] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="cursor-pointer rounded-full bg-cta-marigold px-5 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-[#E5A91E] disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {isSaving ? 'Saving…' : 'Save balances'}
+                  {isSaving ? t.common.saving : t.bulkDrawer.saveBalances}
                 </button>
               </div>
             </div>

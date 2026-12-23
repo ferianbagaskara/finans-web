@@ -1,3 +1,7 @@
+import type { CurrencyCode } from './currency';
+
+export type { CurrencyCode };
+
 export type ISODate = string; // YYYY-MM-DD
 export type YearMonth = string; // YYYY-MM
 
@@ -14,7 +18,7 @@ export const LIQUIDITY_TIERS: readonly LiquidityTier[] = [
 export interface FinansMeta {
   revision: number;
   updatedAt: string;
-  currency: 'IDR';
+  currency?: CurrencyCode;
   [key: string]: unknown;
 }
 

@@ -1,15 +1,21 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
 
   --color-canvas: #F6F7F9;
   --color-surface: #FFFFFF;
+  --color-elevated: #FFFFFF;
   --color-border-hairline: #E6E8EC;
 
   --color-ink-primary: #111111;
   --color-ink-slate: #1F2937;
   --color-ink-muted: #6B7280;
+  --color-ink-on-bright: #111111;
+
+  --color-pill-active: #1F2937;
+  --color-pill-active-ink: #FFFFFF;
 
   --color-cta-marigold: #F5B82E;
 
@@ -25,34 +31,55 @@
 
   --color-delta-up: #059669;
   --color-delta-down: #DC2626;
+  --color-badge-up-bg: #DCFCE7;
+  --color-badge-up-ink: #065F46;
+  --color-badge-down-bg: #FEE2E2;
+  --color-badge-down-ink: #991B1B;
 }
 
 :root {
-  --bg-canvas: #F6F7F9;
-  --bg-surface: #FFFFFF;
-  --border-hairline: #E6E8EC;
-  --ink-primary: #111111;
-  --ink-slate: #1F2937;
-  --ink-muted: #6B7280;
-  --cta-marigold: #F5B82E;
-  --tier-full: #38BDF8;
-  --tier-full-line: #0284C7;
-  --tier-semi: #34D399;
-  --tier-semi-line: #059669;
-  --tier-non: #FDE047;
-  --tier-non-line: #CA8A04;
-  --debt-walnut: #8B5A2B;
-  --debt-taupe: #B08968;
-  --delta-up: #059669;
-  --delta-down: #DC2626;
+  color-scheme: light;
+  --logo-spine: #1F2937;
+}
+
+.dark {
+  color-scheme: dark;
+  --logo-spine: #E5E7EB;
+
+  --color-canvas: #0F1115;
+  --color-surface: #171A21;
+  --color-elevated: #1E222B;
+  --color-border-hairline: #2A303C;
+
+  --color-ink-primary: #F3F4F6;
+  --color-ink-slate: #F3F4F6;
+  --color-ink-muted: #9CA3AF;
+  --color-ink-on-bright: #111111;
+
+  --color-pill-active: #F3F4F6;
+  --color-pill-active-ink: #111111;
+
+  --color-tier-full-line: #38BDF8;
+  --color-tier-semi-line: #34D399;
+  --color-tier-non-line: #FDE047;
+
+  --color-debt-walnut: #D49A6A;
+  --color-debt-taupe: #C49A76;
+
+  --color-delta-up: #34D399;
+  --color-delta-down: #F87171;
+  --color-badge-up-bg: #122B24;
+  --color-badge-up-ink: #6EE7B7;
+  --color-badge-down-bg: #2F191C;
+  --color-badge-down-ink: #FCA5A5;
 }
 
 @layer base {
   html,
   body {
     font-family: var(--font-sans);
-    background-color: var(--bg-canvas);
-    color: var(--ink-primary);
+    background-color: var(--color-canvas);
+    color: var(--color-ink-primary);
     overflow-x: clip;
   }
 
@@ -65,7 +92,7 @@
   }
 
   :focus-visible {
-    outline: 2px solid #1F2937;
+    outline: 2px solid var(--color-ink-slate);
     outline-offset: 2px;
   }
 

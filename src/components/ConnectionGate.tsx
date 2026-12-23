@@ -8,6 +8,11 @@ import {
   Lock,
   X,
 } from 'lucide-react';
+import {
+  CURRENCY_LIST,
+  DEFAULT_CURRENCY,
+  type CurrencyCode,
+} from '../engine/currency';
 import { createExampleFinanceData } from '../engine/exampleData';
 import { formatLastOpened } from '../lib/format';
 import { downloadFinansJsonBackup } from '../storage/csvExport';
@@ -16,9 +21,13 @@ import {
   formatFinansFileError,
 } from '../storage/fileSystem';
 import { useFinansStore } from '../store/useFinansStore';
+import { useI18n } from '../store/useLanguageStore';
+import { LanguageToggleButton } from './LanguageToggleButton';
 import { FinansLogo, LogoMark } from './Logo';
+import { ThemeToggleButton } from './ThemeToggleButton';
 
 export const ConnectionGate: React.FC = () => {
+  const { lang, t } = useI18n();
   const storageMode = useFinansStore((s) => s.storageMode);
   const recentFile = useFinansStore((s) => s.recentFile);
 
@@ -34,13 +43,16 @@ export const ConnectionGate: React.FC = () => {
   const [isDragOver, setIsDragOver] = useState(false);
   const [busyAction, setBusyAction] = useState<'recent' | 'open' | 'create' | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [newFileCurrency, setNewFileCurrency] = useState<CurrencyCode>(DEFAULT_CURRENCY);
 
   const hasRecent = recentFile !== null;
-  const formattedLastOpened = recentFile ? formatLastOpened(recentFile.lastOpenedAt) : null;
+  const formattedLastOpened = recentFile
+    ? formatLastOpened(recentFile.lastOpenedAt, lang)
+    : null;
   const storageLabel =
-    recentFile?.source === 'file_handle' ? 'Local file' : 'Browser working copy';
+    recentFile?.source === 'file_handle' ? t.gate.localFile : t.gate.browserWorkingCopy;
   const recentMetaLine = formattedLastOpened
-    ? `Last opened ${formattedLastOpened} · ${storageLabel}`
+    ? t.gate.lastOpened(formattedLastOpened, storageLabel)
     : storageLabel;
 
   const handleContinueRecent = async () => {
@@ -49,7 +61,7 @@ export const ConnectionGate: React.FC = () => {
     try {
       await continueWithRecentFile();
     } catch (err) {
-      setErrorMessage(formatFinansFileError(err));
+      setErrorMessage(formatFinansFileError(err, lang));
     } finally {
       setBusyAction(null);
     }
@@ -62,7 +74,7 @@ export const ConnectionGate: React.FC = () => {
       try {
         await openLocalFile();
       } catch (err) {
-        setErrorMessage(formatFinansFileError(err));
+        setErrorMessage(formatFinansFileError(err, lang));
       } finally {
         setBusyAction(null);
       }
@@ -81,7 +93,7 @@ export const ConnectionGate: React.FC = () => {
     try {
       await openDroppedFile({ kind: 'file', file });
     } catch (err) {
-      setErrorMessage(formatFinansFileError(err));
+      setErrorMessage(formatFinansFileError(err, lang));
     } finally {
       setBusyAction(null);
     }
@@ -91,9 +103,9 @@ export const ConnectionGate: React.FC = () => {
     setErrorMessage(null);
     setBusyAction('create');
     try {
-      await createNewFile();
+      await createNewFile(undefined, newFileCurrency);
     } catch (err) {
-      setErrorMessage(formatFinansFileError(err));
+      setErrorMessage(formatFinansFileError(err, lang));
     } finally {
       setBusyAction(null);
     }
@@ -105,12 +117,9 @@ export const ConnectionGate: React.FC = () => {
       downloadFinansJsonBackup(createExampleFinanceData(), {
         filename: 'example-finance-data.json',
       });
-      pushToast(
-        'Downloaded example-finance-data.json — drop or open it to test-drive',
-        'info',
-      );
+      pushToast(t.gate.downloadedExampleToast, 'info');
     } catch (err) {
-      setErrorMessage(formatFinansFileError(err));
+      setErrorMessage(formatFinansFileError(err, lang));
     }
   };
 
@@ -150,12 +159,12 @@ export const ConnectionGate: React.FC = () => {
         storageMode === 'file_system',
       );
       if (!dropped) {
-        setErrorMessage('Please drop a valid finance-data.json file.');
+        setErrorMessage(t.gate.invalidDrop);
         return;
       }
       await openDroppedFile(dropped);
     } catch (err) {
-      setErrorMessage(formatFinansFileError(err));
+      setErrorMessage(formatFinansFileError(err, lang));
     } finally {
       setBusyAction(null);
     }
@@ -167,8 +176,12 @@ export const ConnectionGate: React.FC = () => {
     <div className="flex min-h-screen flex-col bg-canvas text-ink-primary">
       {/* Minimal Top Header */}
       <header className="w-full">
-        <div className="mx-auto flex max-w-[1280px] items-center px-4 py-4 md:px-6">
+        <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-3 px-4 py-4 md:px-6">
           <FinansLogo markSize={24} />
+          <div className="flex items-center gap-2">
+            <LanguageToggleButton className="h-9" />
+            <ThemeToggleButton className="h-9 w-9" />
+          </div>
         </div>
       </header>
 
@@ -185,12 +198,12 @@ export const ConnectionGate: React.FC = () => {
               id="connection-gate-title"
               className="mt-4 text-[22px] leading-tight font-bold tracking-[-0.02em] text-ink-primary md:text-[24px]"
             >
-              Open or create your finance data file
+              {t.gate.title}
             </h1>
             <p className="mx-auto mt-2 max-w-[520px] text-[13px] leading-relaxed text-ink-muted md:text-[14px]">
-              FINANS tracks your wealth and self-debt directly on a single{' '}
-              <span className="font-medium text-ink-primary">finance-data.json</span> file
-              stored on your device. Zero servers, zero accounts, 100% private.
+              {t.gate.subtitleBefore}
+              <span className="font-medium text-ink-primary">finance-data.json</span>
+              {t.gate.subtitleAfter}
             </p>
           </div>
 
@@ -198,7 +211,7 @@ export const ConnectionGate: React.FC = () => {
           {errorMessage && (
             <div
               role="alert"
-              className="mt-5 flex items-start gap-2.5 rounded-xl border border-[#DC2626]/30 bg-surface px-3.5 py-3 text-[13px] text-ink-primary"
+              className="mt-5 flex items-start gap-2.5 rounded-xl border border-delta-down/30 bg-surface px-3.5 py-3 text-[13px] text-ink-primary"
             >
               <AlertCircle
                 className="mt-0.5 h-4 w-4 shrink-0 text-delta-down"
@@ -208,7 +221,7 @@ export const ConnectionGate: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setErrorMessage(null)}
-                aria-label="Dismiss error"
+                aria-label={t.common.dismissError}
                 className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-muted hover:bg-canvas hover:text-ink-primary"
               >
                 <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -219,10 +232,10 @@ export const ConnectionGate: React.FC = () => {
           {/* Conditional Recent / Reconnect Panel */}
           {hasRecent && recentFile && (
             <div className="mt-6">
-              <p className="mb-2 text-[12px] font-medium text-ink-muted">Recent</p>
-              <div className="flex flex-col gap-3 rounded-2xl border border-border-hairline bg-canvas/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <p className="mb-2 text-[12px] font-medium text-ink-muted">{t.gate.recent}</p>
+              <div className="flex flex-col gap-3 rounded-2xl border border-border-hairline bg-canvas/50 p-4 sm:flex-row sm:items-center sm:justify-between dark:bg-elevated/60">
                 <div className="flex min-w-0 items-center gap-3">
-                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border-hairline bg-surface text-ink-slate">
+                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border-hairline bg-elevated text-ink-primary">
                     <FileText className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <div className="min-w-0">
@@ -238,10 +251,10 @@ export const ConnectionGate: React.FC = () => {
                   type="button"
                   disabled={isBusy}
                   onClick={() => void handleContinueRecent()}
-                  className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-cta-marigold px-4 py-2 text-[13px] font-semibold text-ink-primary transition-colors hover:bg-[#eab024] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-cta-marigold px-4 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-[#E5A91E] disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <span>
-                    {busyAction === 'recent' ? 'Opening…' : 'Continue with this file'}
+                    {busyAction === 'recent' ? t.gate.opening : t.gate.continueWithFile}
                   </span>
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -249,18 +262,14 @@ export const ConnectionGate: React.FC = () => {
 
               <div className="my-5 flex items-center gap-3" aria-hidden="true">
                 <div className="h-px flex-1 bg-border-hairline" />
-                <span className="text-[12px] text-ink-muted">or</span>
+                <span className="text-[12px] text-ink-muted">{t.common.or}</span>
                 <div className="h-px flex-1 bg-border-hairline" />
               </div>
             </div>
           )}
 
           {/* Two-Column Action Grid */}
-          <div
-            className={`grid grid-cols-1 gap-4 md:grid-cols-2 ${
-              hasRecent ? '' : 'mt-6'
-            }`}
-          >
+          <div className={`grid grid-cols-1 gap-4 md:grid-cols-2 ${hasRecent ? '' : 'mt-6'}`}>
             {/* Left: Open Existing (Dropzone) */}
             <div
               onDragEnter={handleDragEnter}
@@ -269,8 +278,8 @@ export const ConnectionGate: React.FC = () => {
               onDrop={(e) => void handleDrop(e)}
               className={`flex flex-col items-center justify-between rounded-2xl border border-dashed p-5 text-center transition-colors ${
                 isDragOver
-                  ? 'border-ink-slate bg-canvas/60'
-                  : 'border-[#D1D5DB] bg-surface'
+                  ? 'border-ink-slate bg-canvas/60 dark:bg-elevated/60'
+                  : 'border-[#D1D5DB] bg-surface dark:border-border-hairline'
               }`}
             >
               <input
@@ -281,38 +290,55 @@ export const ConnectionGate: React.FC = () => {
                 onChange={(e) => void handleFileInputChange(e)}
               />
               <div className="flex flex-col items-center">
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border-hairline bg-canvas text-ink-slate">
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border-hairline bg-canvas text-ink-primary dark:bg-elevated">
                   <FileUp className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <h2 className="mt-3 text-[14px] font-semibold text-ink-primary">
-                  Drag &amp; drop your finance-data.json here
+                  {t.gate.dropTitle}
                 </h2>
-                <p className="mt-1 text-[12px] text-ink-muted">
-                  Reads your portable JSON file locally
-                </p>
+                <p className="mt-1 text-[12px] text-ink-muted">{t.gate.dropCaption}</p>
               </div>
               <button
                 type="button"
                 disabled={isBusy}
                 onClick={() => void handleOpenExisting()}
-                className="mt-4 inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-surface px-4 py-2 text-[13px] font-semibold text-ink-primary transition-colors hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-4 inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-elevated px-4 py-2 text-[13px] font-semibold text-ink-primary transition-colors hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {busyAction === 'open' ? 'Opening…' : 'Open existing file...'}
+                {busyAction === 'open' ? t.gate.opening : t.gate.openExisting}
               </button>
             </div>
 
             {/* Right: Create New File */}
             <div className="flex flex-col items-center justify-between rounded-2xl border border-border-hairline bg-surface p-5 text-center">
               <div className="flex flex-col items-center">
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border-hairline bg-canvas text-ink-slate">
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border-hairline bg-canvas text-ink-primary dark:bg-elevated">
                   <FilePlus className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <h2 className="mt-3 text-[14px] font-semibold text-ink-primary">
-                  Create a new file
+                  {t.gate.createTitle}
                 </h2>
-                <p className="mt-1 text-[12px] text-ink-muted">
-                  Start fresh with an empty finance-data.json
-                </p>
+                <p className="mt-1 text-[12px] text-ink-muted">{t.gate.createCaption}</p>
+                <div className="mt-3 flex items-center justify-center gap-2">
+                  <label
+                    htmlFor="gate-currency"
+                    className="text-[12px] font-medium text-ink-muted"
+                  >
+                    {t.gate.currencyLabel}
+                  </label>
+                  <select
+                    id="gate-currency"
+                    value={newFileCurrency}
+                    onChange={(e) => setNewFileCurrency(e.target.value as CurrencyCode)}
+                    disabled={isBusy}
+                    className="cursor-pointer rounded-full border border-border-hairline bg-elevated px-3 py-1 text-[12px] font-medium text-ink-primary outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-slate disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {CURRENCY_LIST.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.code} ({c.symbol})
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
               <button
                 type="button"
@@ -320,11 +346,11 @@ export const ConnectionGate: React.FC = () => {
                 onClick={() => void handleCreateNew()}
                 className={`mt-4 inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center rounded-full px-4 py-2 text-[13px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
                   hasRecent
-                    ? 'bg-ink-slate text-white hover:bg-ink-primary'
-                    : 'bg-cta-marigold text-ink-primary hover:bg-[#eab024]'
+                    ? 'bg-pill-active text-pill-active-ink hover:opacity-90'
+                    : 'bg-cta-marigold text-ink-on-bright hover:bg-[#E5A91E]'
                 }`}
               >
-                {busyAction === 'create' ? 'Creating…' : 'Create new file'}
+                {busyAction === 'create' ? t.gate.creating : t.gate.createNew}
               </button>
             </div>
           </div>
@@ -333,16 +359,16 @@ export const ConnectionGate: React.FC = () => {
           <div className="mt-6 flex flex-col items-center gap-2 border-t border-border-hairline pt-4 text-center text-[12px] text-ink-muted">
             <div className="flex items-center justify-center gap-2">
               <Lock className="h-3.5 w-3.5 shrink-0 text-ink-muted" aria-hidden="true" />
-              <span>Your file never leaves your device. Strict connect-src &apos;none&apos; enforced.</span>
+              <span>{t.gate.privacyGuarantee}</span>
             </div>
             <p className="text-[12px] text-ink-muted">
-              New to FINANS?{' '}
+              {t.gate.newToFinans}{' '}
               <button
                 type="button"
                 onClick={handleDownloadExampleData}
                 className="cursor-pointer rounded-sm text-ink-muted underline underline-offset-4 transition-colors hover:text-ink-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-slate"
               >
-                Download example data to test-drive
+                {t.gate.downloadExample}
               </button>
             </p>
           </div>
@@ -350,7 +376,7 @@ export const ConnectionGate: React.FC = () => {
 
         {/* Page Footer */}
         <footer className="mt-6 text-center text-[12px] text-ink-muted">
-          FINANS · Easy Finance · MIT License
+          {t.gate.footer}
         </footer>
       </main>
     </div>

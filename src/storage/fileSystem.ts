@@ -5,6 +5,7 @@ import {
   parseUntrustedFinansJson,
 } from '../engine/schema';
 import type { FinansData } from '../engine/types';
+import { getTranslations, type Language } from '../i18n';
 import { assertNoWriteConflict, type MetaSnapshot } from './conflictGuard';
 import { getDefaultKvStore, type KeyValueStore } from './kv';
 
@@ -478,29 +479,31 @@ export async function openDroppedFileHandle(
   };
 }
 
-export function formatFinansFileError(error: unknown): string {
+export function formatFinansFileError(error: unknown, lang: Language = 'en'): string {
+  const errT = getTranslations(lang).errors;
+
   if (error instanceof ZodError) {
     const hasUnsupportedVersion = error.issues.some(
       (issue) => issue.path[0] === 'schemaVersion',
     );
     if (hasUnsupportedVersion) {
-      return 'Unsupported file format. Expected a FINANS schemaVersion 1 file.';
+      return errT.unsupportedVersion;
     }
     const firstIssue = error.issues[0];
-    const message = firstIssue?.message ?? 'Schema validation failed.';
-    return `Invalid finance-data.json structure: ${message}`;
+    const message = firstIssue?.message ?? errT.schemaValidationFailed;
+    return errT.invalidStructure(message);
   }
 
   if (
     error instanceof SyntaxError ||
     (error instanceof Error && /^(Invalid JSON|Could not parse JSON)/i.test(error.message))
   ) {
-    return 'Malformed JSON file. Please choose a valid finance-data.json file.';
+    return errT.malformedJson;
   }
 
   if (error instanceof Error && error.message) {
     return error.message;
   }
 
-  return 'Could not open this file. Please choose a valid finance-data.json file.';
+  return errT.defaultOpenError;
 }
