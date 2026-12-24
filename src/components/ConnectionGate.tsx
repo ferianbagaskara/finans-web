@@ -29,6 +29,8 @@ export const ConnectionGate: React.FC = () => {
   const { lang, t } = useI18n();
   const storageMode = useFinansStore((s) => s.storageMode);
   const recentFile = useFinansStore((s) => s.recentFile);
+  const bootNotice = useFinansStore((s) => s.bootNotice);
+  const dismissBootNotice = useFinansStore((s) => s.dismissBootNotice);
 
   const continueWithRecentFile = useFinansStore((s) => s.continueWithRecentFile);
   const openLocalFile = useFinansStore((s) => s.openLocalFile);
@@ -204,6 +206,28 @@ export const ConnectionGate: React.FC = () => {
               {t.gate.subtitleAfter}
             </p>
           </div>
+
+          {/* Non-fatal Corrupted Cache Notice */}
+          {bootNotice && (
+            <div
+              role="status"
+              className="mt-5 flex items-start gap-2.5 rounded-xl border border-border-hairline bg-canvas/70 px-3.5 py-3 text-[13px] text-ink-primary dark:bg-elevated/70"
+            >
+              <AlertCircle
+                className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
+                aria-hidden="true"
+              />
+              <p className="min-w-0 flex-1">{bootNotice}</p>
+              <button
+                type="button"
+                onClick={dismissBootNotice}
+                aria-label={t.common.dismissNotice}
+                className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-muted hover:bg-surface hover:text-ink-primary"
+              >
+                <X className="h-3.5 w-3.5" aria-hidden="true" />
+              </button>
+            </div>
+          )}
 
           {/* Inline Validation / File Error */}
           {errorMessage && (

@@ -7,6 +7,7 @@ export const THEME_STORAGE_KEY = 'finans-theme';
 export interface ThemeStorageLike {
   getItem: (key: string) => string | null;
   setItem: (key: string, value: string) => void;
+  removeItem?: (key: string) => void;
 }
 
 export interface ThemeDocumentLike {
@@ -84,13 +85,20 @@ function getDefaultStorage(): ThemeStorageLike | null {
 }
 
 export function readStoredTheme(
-  storage?: Pick<ThemeStorageLike, 'getItem'> | null,
+  storage?: Pick<ThemeStorageLike, 'getItem' | 'removeItem'> | null,
 ): Theme {
   const target = storage === undefined ? getDefaultStorage() : storage;
   if (!target) return 'light';
   try {
     const value = target.getItem(THEME_STORAGE_KEY);
-    return value === 'dark' ? 'dark' : 'light';
+    if (value === 'dark') return 'dark';
+    if (value === 'light' || value === null) return 'light';
+    try {
+      target.removeItem?.(THEME_STORAGE_KEY);
+    } catch {
+      // Ignore storage removal errors.
+    }
+    return 'light';
   } catch {
     return 'light';
   }

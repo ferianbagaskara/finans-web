@@ -1,7 +1,7 @@
 # FINANS — Build Progress
 
 **Repository:** `ferianbagaskara/finans-web` (`https://ferianbagaskara.github.io/finans-web/`)
-**Current Phase:** Phase 10 — File Status Pill, Gear Settings & Quick Save (Complete)
+**Current Phase:** Phase 11 — Deployment Blank-Screen Hardening (Complete)
 **Stack:** Archetype 1 (React 19 + TS + Vite 6 + Tailwind v4 + Zustand + Recharts v3 + Radix Dialog + Zod + idb-keyval + Vitest)
 **License:** MIT (commercial-safe permissive deps only)
 **Last Updated:** 2026-12-24
@@ -63,12 +63,15 @@
   - [x] Added 2-decimal `formatCurrency` & in-progress decimal input helpers; updated CSV exports with `currency` column
   - [x] Added currency selectors in `ConnectionGate` & `DataExportsModal`, width/font polish across KPIs & 7-col table, and synced `README.md` & `docs/PRD.md`
 - [x] **Phase 10: File Status Pill, Gear Settings & Quick Save**
-  - [x] Added `FileStatusPill.tsx` (`Saved`/`Save JSON`, emerald/amber dot, dropdown menu) and `SettingsPopover.tsx` (Appearance, Language, Currency)
-  - [x] Reordered `AppShell.tsx` header, replaced `ConnectionGate.tsx` top-right toggles with Gear icon, and removed standalone toggle files
-  - [x] Added `quickSave()` + global `Ctrl+S`/`Cmd+S` shortcut (ignored in inputs), unit tests, and `README.md` sync
+  - [x] Added `FileStatusPill.tsx`, `SettingsPopover.tsx`, `quickSave()`, global `Ctrl+S`/`Cmd+S` shortcut, unit tests, and `README.md` sync
+- [x] **Phase 11: Deployment Blank-Screen Hardening**
+  - [x] Configured Workbox `cleanupOutdatedCaches`, `skipWaiting`, `clientsClaim`, and `/finans-web/index.html` `navigateFallback` + allowlist in `vite.config.ts`
+  - [x] Added `src/lib/recovery.ts` (loop-guarded `vite:preloadError` reload + full browser cache/SW/IDB reset) and `src/components/ErrorBoundary.tsx` wired in `src/main.tsx`
+  - [x] Hardened boot hydration in `theme.ts`, `i18n/index.ts`, `kv.ts`, `fallback.ts`, `fileSystem.ts`, and `useFinansStore.ts` with `bootNotice` banner in `ConnectionGate.tsx`
+  - [x] Added `src/storage/bootHydration.test.ts` (7 tests) covering corrupted storage, legacy `meta.currency` default, and preload error recovery
 
 ## Verification Snapshot
 - `npm run typecheck`: pass (`tsc --noEmit`, 0 errors)
-- `npm test`: pass (15 test files, 91 tests passed)
-- `npm run build`: pass (`vite build`, 58 PWA precache entries, 1344.51 KiB, entry `index.js` `96.95 kB` / `28.87 kB` gzip)
-- `npm audit --omit=dev`: 0 vulnerabilities
+- `npm test`: pass (16 test files, 101 tests passed)
+- `npm run build`: pass (`vite build`, 58 PWA precache entries, 1363.43 KiB, entry `index.js` `110.56 kB` / `31.78 kB` gzip)
+- `npm run preview` probe: 200 OK on `/finans-web/`, `/finans-web/sw.js`, `/finans-web/manifest.webmanifest`, `/finans-web/registerSW.js`

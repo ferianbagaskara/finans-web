@@ -9,6 +9,7 @@ export const LANG_STORAGE_KEY = 'finans-lang';
 export interface LanguageStorageLike {
   getItem: (key: string) => string | null;
   setItem: (key: string, value: string) => void;
+  removeItem?: (key: string) => void;
 }
 
 export interface LanguageDocumentLike {
@@ -32,13 +33,20 @@ function getDefaultStorage(): LanguageStorageLike | null {
 }
 
 export function readStoredLanguage(
-  storage?: Pick<LanguageStorageLike, 'getItem'> | null,
+  storage?: Pick<LanguageStorageLike, 'getItem' | 'removeItem'> | null,
 ): Language {
   const target = storage === undefined ? getDefaultStorage() : storage;
   if (!target) return 'en';
   try {
     const value = target.getItem(LANG_STORAGE_KEY);
-    return value === 'id' ? 'id' : 'en';
+    if (value === 'id') return 'id';
+    if (value === 'en' || value === null) return 'en';
+    try {
+      target.removeItem?.(LANG_STORAGE_KEY);
+    } catch {
+      // Ignore storage removal errors.
+    }
+    return 'en';
   } catch {
     return 'en';
   }

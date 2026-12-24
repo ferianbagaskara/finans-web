@@ -55,6 +55,11 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2}'],
+        cleanupOutdatedCaches: true,
+        skipWaiting: true,
+        clientsClaim: true,
+        navigateFallback: '/finans-web/index.html',
+        navigateFallbackAllowlist: [/^\/finans-web(\/|$)/],
       },
     }),
   ],

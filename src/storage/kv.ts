@@ -59,21 +59,33 @@ export function getDefaultKvStore(): KeyValueStore {
         if (!store) {
           return getFallbackMemoryStore().get<T>(key);
         }
-        return idbGet<T>(key, store);
+        try {
+          return await idbGet<T>(key, store);
+        } catch {
+          return getFallbackMemoryStore().get<T>(key);
+        }
       },
       async set(key: string, value: unknown): Promise<void> {
         const store = resolveIdbStore();
         if (!store) {
           return getFallbackMemoryStore().set(key, value);
         }
-        return idbSet(key, value, store);
+        try {
+          return await idbSet(key, value, store);
+        } catch {
+          return getFallbackMemoryStore().set(key, value);
+        }
       },
       async del(key: string): Promise<void> {
         const store = resolveIdbStore();
         if (!store) {
           return getFallbackMemoryStore().del(key);
         }
-        return idbDel(key, store);
+        try {
+          return await idbDel(key, store);
+        } catch {
+          return getFallbackMemoryStore().del(key);
+        }
       },
     };
   }

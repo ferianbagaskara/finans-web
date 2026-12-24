@@ -74,6 +74,8 @@ export const id: TranslationDict = {
     newToFinans: 'Baru menggunakan FINANS?',
     downloadExample: 'Unduh contoh data untuk dicoba',
     downloadedExampleToast: 'Berhasil mengunduh example-finance-data.json — lepas atau buka untuk mencoba',
+    corruptedCacheNotice:
+      'Data cache browser tidak kompatibel dan telah dibersihkan. File finance-data.json lokal di perangkat Anda tetap aman — buka atau buat file di bawah.',
     footer: 'FINANS · Finansial Tanpa Sial · Lisensi MIT',
   },
   shell: {
@@ -412,5 +414,16 @@ export const id: TranslationDict = {
     schemaValidationFailed: 'Validasi skema gagal.',
     malformedJson: 'File JSON rusak. Harap pilih file finance-data.json yang valid.',
     defaultOpenError: 'Gagal membuka file ini. Harap pilih file finance-data.json yang valid.',
+  },
+  errorBoundary: {
+    title: 'Terjadi kesalahan',
+    description:
+      'FINANS mengalami kesalahan tak terduga saat memuat halaman ini. File finance-data.json lokal di perangkat Anda tetap aman.',
+    detailsLabel: 'Detail kesalahan',
+    reloadApp: 'Muat ulang aplikasi',
+    resetCache: 'Reset cache browser',
+    resettingCache: 'Mereset cache…',
+    resetCacheNote:
+      'Hanya menghapus data cache aplikasi — file finance-data.json lokal di perangkat Anda tidak terpengaruh.',
   },
 };

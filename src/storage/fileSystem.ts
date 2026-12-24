@@ -108,11 +108,37 @@ export async function savePersistedFileHandle(
   await kv.set(FILE_HANDLE_STORAGE_KEY, handle);
 }
 
+function isValidFileHandleLike(value: unknown): value is FileHandleLike {
+  if (!value || typeof value !== 'object') return false;
+  const candidate = value as Partial<FileHandleLike>;
+  return (
+    candidate.kind === 'file' &&
+    typeof candidate.getFile === 'function' &&
+    typeof candidate.createWritable === 'function'
+  );
+}
+
 export async function loadPersistedFileHandle(
   kv: KeyValueStore = getDefaultKvStore(),
+  options?: { onCorrupted?: () => void },
 ): Promise<FileHandleLike | null> {
-  const stored = await kv.get<FileHandleLike>(FILE_HANDLE_STORAGE_KEY);
-  return stored ?? null;
+  let stored: unknown;
+  try {
+    stored = await kv.get<unknown>(FILE_HANDLE_STORAGE_KEY);
+  } catch {
+    options?.onCorrupted?.();
+    return null;
+  }
+  if (stored === undefined || stored === null) {
+    return null;
+  }
+  if (!isValidFileHandleLike(stored)) {
+    await kv.del(FILE_HANDLE_STORAGE_KEY).catch(() => {});
+    await kv.del(FILE_HANDLE_META_STORAGE_KEY).catch(() => {});
+    options?.onCorrupted?.();
+    return null;
+  }
+  return stored;
 }
 
 export async function savePersistedFileHandleMeta(
@@ -125,12 +151,17 @@ export async function savePersistedFileHandleMeta(
 export async function loadPersistedFileHandleMeta(
   kv: KeyValueStore = getDefaultKvStore(),
 ): Promise<PersistedFileHandleMeta | null> {
-  const stored = await kv.get<Partial<PersistedFileHandleMeta>>(FILE_HANDLE_META_STORAGE_KEY);
-  if (
-    !stored ||
-    typeof stored.fileName !== 'string' ||
-    typeof stored.lastOpenedAt !== 'string'
-  ) {
+  let stored: Partial<PersistedFileHandleMeta> | undefined;
+  try {
+    stored = await kv.get<Partial<PersistedFileHandleMeta>>(FILE_HANDLE_META_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+  if (stored === undefined || stored === null) {
+    return null;
+  }
+  if (typeof stored.fileName !== 'string' || typeof stored.lastOpenedAt !== 'string') {
+    await kv.del(FILE_HANDLE_META_STORAGE_KEY).catch(() => {});
     return null;
   }
   return {
@@ -187,13 +218,22 @@ export type PersistedHandleInspection =
  */
 export async function inspectPersistedHandleState(
   kv: KeyValueStore = getDefaultKvStore(),
+  options?: { onCorrupted?: () => void },
 ): Promise<PersistedHandleInspection> {
-  const handle = await loadPersistedFileHandle(kv);
+  const handle = await loadPersistedFileHandle(kv, options);
   if (!handle) {
     return { status: 'none' };
   }
 
-  const permission = await queryFileHandlePermission(handle, 'readwrite');
+  let permission: FilePermissionState;
+  try {
+    permission = await queryFileHandlePermission(handle, 'readwrite');
+  } catch {
+    await clearPersistedFileHandle(kv).catch(() => {});
+    options?.onCorrupted?.();
+    return { status: 'none' };
+  }
+
   if (permission === 'granted') {
     return { status: 'ready', handle };
   }

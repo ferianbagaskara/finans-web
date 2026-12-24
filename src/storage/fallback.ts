@@ -2,6 +2,7 @@ import {
   MAX_FINANS_FILE_BYTES,
   parseFinansData,
   parseUntrustedFinansJson,
+  safeParseFinansData,
 } from '../engine/schema';
 import type { FinansData } from '../engine/types';
 import type { MetaSnapshot } from './conflictGuard';
@@ -26,13 +27,34 @@ export interface BeforeUnloadEventLike {
 
 export async function loadFallbackWorkingCopy(
   kv: KeyValueStore = getDefaultKvStore(),
+  options?: { onCorrupted?: () => void },
 ): Promise<FallbackWorkingCopy | null> {
-  const record = await kv.get<Partial<FallbackWorkingCopy>>(FALLBACK_WORKING_COPY_KEY);
-  if (!record || typeof record !== 'object' || !('data' in record)) {
+  let record: Partial<FallbackWorkingCopy> | undefined;
+  try {
+    record = await kv.get<Partial<FallbackWorkingCopy>>(FALLBACK_WORKING_COPY_KEY);
+  } catch {
+    options?.onCorrupted?.();
     return null;
   }
 
-  const data = parseFinansData(record.data);
+  if (record === undefined || record === null) {
+    return null;
+  }
+
+  if (typeof record !== 'object' || !('data' in record)) {
+    await kv.del(FALLBACK_WORKING_COPY_KEY).catch(() => {});
+    options?.onCorrupted?.();
+    return null;
+  }
+
+  const parsed = safeParseFinansData(record.data);
+  if (!parsed.success) {
+    await kv.del(FALLBACK_WORKING_COPY_KEY).catch(() => {});
+    options?.onCorrupted?.();
+    return null;
+  }
+
+  const data = parsed.data as FinansData;
   const lastExportedMeta =
     record.lastExportedMeta &&
     typeof record.lastExportedMeta.revision === 'number' &&

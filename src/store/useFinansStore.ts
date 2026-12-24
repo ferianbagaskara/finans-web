@@ -174,6 +174,7 @@ export interface FinansStoreState {
   // Conflict & focus flags
   conflict: ConflictState | null;
   newerDiskFile: NewerDiskBannerState | null;
+  bootNotice: string | null;
 
   // UI session state (never bumps meta.revision or marks isDirty)
   activeTab: FinansTab;
@@ -189,6 +190,7 @@ export interface FinansStoreState {
   pushToast: (message: string, kind?: ToastKind, durationMs?: number) => ToastItem;
   dismissToast: (toastId: string) => void;
   clearToasts: () => void;
+  dismissBootNotice: () => void;
 
   // Storage & conflict actions
   hydrateStorage: () => Promise<void>;
@@ -395,6 +397,7 @@ export function createFinansStore(
 
       conflict: null,
       newerDiskFile: null,
+      bootNotice: null,
 
       activeTab: 'overview',
       insightsRange: '6M',
@@ -424,80 +427,108 @@ export function createFinansStore(
         set((s) => ({ toasts: s.toasts.filter((t) => t.id !== toastId) })),
 
       clearToasts: () => set({ toasts: [] }),
+      dismissBootNotice: () => set({ bootNotice: null }),
 
       // --- Storage & Conflict Actions ---
       hydrateStorage: async () => {
         const kv = resolveKv();
         const mode = resolveStorageMode();
+        let hadCorruptedCache = false;
+        const onCorrupted = () => {
+          hadCorruptedCache = true;
+        };
+        const getCorruptedNotice = () =>
+          getTranslations(useLanguageStore.getState().lang).gate.corruptedCacheNotice;
 
-        if (mode === 'file_system') {
-          const inspection = await inspectPersistedHandleState(kv);
-          if (inspection.status === 'ready' || inspection.status === 'needs_permission') {
-            const handleMeta = await loadPersistedFileHandleMeta(kv).catch(() => null);
-            const resolvedName =
-              inspection.handle.name || handleMeta?.fileName || DEFAULT_FINANS_FILENAME;
+        try {
+          if (mode === 'file_system') {
+            const inspection = await inspectPersistedHandleState(kv, { onCorrupted });
+            if (inspection.status === 'ready' || inspection.status === 'needs_permission') {
+              const handleMeta = await loadPersistedFileHandleMeta(kv).catch(() => null);
+              const resolvedName =
+                inspection.handle.name || handleMeta?.fileName || DEFAULT_FINANS_FILENAME;
+              set({
+                storageMode: 'file_system',
+                fileConnectionStatus:
+                  inspection.status === 'ready' ? 'connected' : 'needs_permission',
+                fileHandle: inspection.handle,
+                fileName: resolvedName,
+                data: createEmptyFinanceData(resolveNowIso()),
+                lastSyncedMeta: null,
+                isDirty: false,
+                conflict: null,
+                newerDiskFile: null,
+                bootNotice: hadCorruptedCache ? getCorruptedNotice() : null,
+                recentFile: {
+                  source: 'file_handle',
+                  fileName: resolvedName,
+                  lastOpenedAt: handleMeta?.lastOpenedAt ?? null,
+                  isDirty: false,
+                },
+                isDocumentOpen: false,
+                isHydrated: true,
+              });
+              return;
+            }
+          }
+
+          const fallback = await loadFallbackWorkingCopy(kv, { onCorrupted });
+          if (fallback) {
             set({
-              storageMode: 'file_system',
-              fileConnectionStatus:
-                inspection.status === 'ready' ? 'connected' : 'needs_permission',
-              fileHandle: inspection.handle,
-              fileName: resolvedName,
-              data: createEmptyFinanceData(resolveNowIso()),
-              lastSyncedMeta: null,
-              isDirty: false,
+              storageMode: mode,
+              fileConnectionStatus: 'disconnected',
+              fileHandle: null,
+              fileName: fallback.fileName,
+              data: fallback.data,
+              lastSyncedMeta: fallback.lastExportedMeta,
+              isDirty: fallback.isDirty,
               conflict: null,
               newerDiskFile: null,
+              bootNotice: hadCorruptedCache ? getCorruptedNotice() : null,
               recentFile: {
-                source: 'file_handle',
-                fileName: resolvedName,
-                lastOpenedAt: handleMeta?.lastOpenedAt ?? null,
-                isDirty: false,
+                source: 'fallback_copy',
+                fileName: fallback.fileName,
+                lastOpenedAt: fallback.lastSavedAt,
+                isDirty: fallback.isDirty,
               },
               isDocumentOpen: false,
               isHydrated: true,
             });
             return;
           }
-        }
 
-        const fallback = await loadFallbackWorkingCopy(kv).catch(() => null);
-        if (fallback) {
           set({
             storageMode: mode,
             fileConnectionStatus: 'disconnected',
             fileHandle: null,
-            fileName: fallback.fileName,
-            data: fallback.data,
-            lastSyncedMeta: fallback.lastExportedMeta,
-            isDirty: fallback.isDirty,
+            fileName: DEFAULT_FINANS_FILENAME,
+            data: createEmptyFinanceData(resolveNowIso()),
+            lastSyncedMeta: null,
+            isDirty: false,
             conflict: null,
             newerDiskFile: null,
-            recentFile: {
-              source: 'fallback_copy',
-              fileName: fallback.fileName,
-              lastOpenedAt: fallback.lastSavedAt,
-              isDirty: fallback.isDirty,
-            },
+            bootNotice: hadCorruptedCache ? getCorruptedNotice() : null,
+            recentFile: null,
             isDocumentOpen: false,
             isHydrated: true,
           });
-          return;
+        } catch {
+          set({
+            storageMode: mode,
+            fileConnectionStatus: 'disconnected',
+            fileHandle: null,
+            fileName: DEFAULT_FINANS_FILENAME,
+            data: createEmptyFinanceData(resolveNowIso()),
+            lastSyncedMeta: null,
+            isDirty: false,
+            conflict: null,
+            newerDiskFile: null,
+            bootNotice: getCorruptedNotice(),
+            recentFile: null,
+            isDocumentOpen: false,
+            isHydrated: true,
+          });
         }
-
-        set({
-          storageMode: mode,
-          fileConnectionStatus: 'disconnected',
-          fileHandle: null,
-          fileName: DEFAULT_FINANS_FILENAME,
-          data: createEmptyFinanceData(resolveNowIso()),
-          lastSyncedMeta: null,
-          isDirty: false,
-          conflict: null,
-          newerDiskFile: null,
-          recentFile: null,
-          isDocumentOpen: false,
-          isHydrated: true,
-        });
       },
 
       continueWithRecentFile: async () => {
@@ -525,6 +556,7 @@ export function createFinansStore(
           isDirty: fallback.isDirty,
           conflict: null,
           newerDiskFile: null,
+          bootNotice: null,
           recentFile: {
             source: 'fallback_copy',
             fileName: fallback.fileName,
@@ -564,6 +596,7 @@ export function createFinansStore(
           isDirty: false,
           conflict: null,
           newerDiskFile: null,
+          bootNotice: null,
           recentFile: {
             source: 'file_handle',
             fileName: picked.fileName,
@@ -595,6 +628,7 @@ export function createFinansStore(
               isDirty: false,
               conflict: null,
               newerDiskFile: null,
+              bootNotice: null,
               recentFile: {
                 source: 'file_handle',
                 fileName: result.fileName,
@@ -649,6 +683,7 @@ export function createFinansStore(
             isDirty: false,
             conflict: null,
             newerDiskFile: null,
+            bootNotice: null,
             recentFile: {
               source: 'file_handle',
               fileName: picked.fileName,
@@ -678,6 +713,7 @@ export function createFinansStore(
           isDirty: true,
           conflict: null,
           newerDiskFile: null,
+          bootNotice: null,
           recentFile: {
             source: 'fallback_copy',
             fileName: workingCopy.fileName,
@@ -763,6 +799,7 @@ export function createFinansStore(
           isDirty: false,
           conflict: null,
           newerDiskFile: null,
+          bootNotice: null,
           recentFile: {
             source: 'file_handle',
             fileName: readResult.fileName,
@@ -847,6 +884,7 @@ export function createFinansStore(
           isDirty: false,
           conflict: null,
           newerDiskFile: null,
+          bootNotice: null,
           recentFile: {
             source: 'fallback_copy',
             fileName: workingCopy.fileName,

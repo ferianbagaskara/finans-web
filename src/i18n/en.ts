@@ -72,6 +72,8 @@ export const en = {
     newToFinans: 'New to FINANS?',
     downloadExample: 'Download example data to test-drive',
     downloadedExampleToast: 'Downloaded example-finance-data.json — drop or open it to test-drive',
+    corruptedCacheNotice:
+      'Cached browser data was incompatible and has been cleared. Your local finance-data.json file on disk is unaffected — open or create a file below.',
     footer: 'FINANS · Financial with Luck · MIT License',
   },
   shell: {
@@ -410,6 +412,17 @@ export const en = {
     schemaValidationFailed: 'Schema validation failed.',
     malformedJson: 'Malformed JSON file. Please choose a valid finance-data.json file.',
     defaultOpenError: 'Could not open this file. Please choose a valid finance-data.json file.',
+  },
+  errorBoundary: {
+    title: 'Something went wrong',
+    description:
+      'FINANS ran into an unexpected error while rendering this screen. Your local finance-data.json file on disk is safe.',
+    detailsLabel: 'Error details',
+    reloadApp: 'Reload app',
+    resetCache: 'Reset browser cache',
+    resettingCache: 'Resetting cache…',
+    resetCacheNote:
+      'Clears cached app data only — your local finance-data.json file on disk is not affected.',
   },
 } as const;
 
