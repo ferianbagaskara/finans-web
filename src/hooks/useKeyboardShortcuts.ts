@@ -51,6 +51,7 @@ export interface UseKeyboardShortcutsOptions {
   onOpenBulkUpdate: () => void;
   onOpenAdd: () => void;
   onTogglePrivacyBlur: () => void;
+  onSave?: () => void;
 }
 
 const TAB_KEYS: Record<string, FinansTab> = {
@@ -78,14 +79,30 @@ export function handleShortcutKeyEvent(
   event: ShortcutKeyEventLike,
   opts: UseKeyboardShortcutsOptions,
 ): boolean {
-  if (event.ctrlKey || event.metaKey || event.altKey) {
-    return false;
-  }
   if (isEditableTarget(event.target)) {
     return false;
   }
 
   const key = event.key.toLowerCase();
+
+  // Ctrl+S / Cmd+S quick-save when not inside an editable input
+  if (
+    (event.ctrlKey || event.metaKey) &&
+    !event.altKey &&
+    !event.shiftKey &&
+    key === 's'
+  ) {
+    if (opts.onSave) {
+      event.preventDefault();
+      opts.onSave();
+      return true;
+    }
+    return false;
+  }
+
+  if (event.ctrlKey || event.metaKey || event.altKey) {
+    return false;
+  }
 
   // Always allow Shift+H to toggle privacy blur
   if (event.shiftKey && key === 'h') {

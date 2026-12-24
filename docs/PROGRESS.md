@@ -1,7 +1,7 @@
 # FINANS — Build Progress
 
 **Repository:** `ferianbagaskara/finans-web` (`https://ferianbagaskara.github.io/finans-web/`)
-**Current Phase:** Phase 9 — Single-Currency-Per-File & 2-Decimal Precision (Complete)
+**Current Phase:** Phase 10 — File Status Pill, Gear Settings & Quick Save (Complete)
 **Stack:** Archetype 1 (React 19 + TS + Vite 6 + Tailwind v4 + Zustand + Recharts v3 + Radix Dialog + Zod + idb-keyval + Vitest)
 **License:** MIT (commercial-safe permissive deps only)
 **Last Updated:** 2026-12-24
@@ -62,6 +62,10 @@
   - [x] Updated `selfDebt.ts` to sum unrounded burns and round once to 2 decimals; preserved currency in `conflictGuard.ts` & `useFinansStore.ts`
   - [x] Added 2-decimal `formatCurrency` & in-progress decimal input helpers; updated CSV exports with `currency` column
   - [x] Added currency selectors in `ConnectionGate` & `DataExportsModal`, width/font polish across KPIs & 7-col table, and synced `README.md` & `docs/PRD.md`
+- [x] **Phase 10: File Status Pill, Gear Settings & Quick Save**
+  - [x] Added `FileStatusPill.tsx` (`Saved`/`Save JSON`, emerald/amber dot, dropdown menu) and `SettingsPopover.tsx` (Appearance, Language, Currency)
+  - [x] Reordered `AppShell.tsx` header, replaced `ConnectionGate.tsx` top-right toggles with Gear icon, and removed standalone toggle files
+  - [x] Added `quickSave()` + global `Ctrl+S`/`Cmd+S` shortcut (ignored in inputs), unit tests, and `README.md` sync
 
 ## Verification Snapshot
 - `npm run typecheck`: pass (`tsc --noEmit`, 0 errors)

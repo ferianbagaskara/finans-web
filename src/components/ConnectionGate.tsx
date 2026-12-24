@@ -22,9 +22,8 @@ import {
 } from '../storage/fileSystem';
 import { useFinansStore } from '../store/useFinansStore';
 import { useI18n } from '../store/useLanguageStore';
-import { LanguageToggleButton } from './LanguageToggleButton';
 import { FinansLogo, LogoMark } from './Logo';
-import { ThemeToggleButton } from './ThemeToggleButton';
+import { SettingsPopover } from './SettingsPopover';
 
 export const ConnectionGate: React.FC = () => {
   const { lang, t } = useI18n();
@@ -178,9 +177,8 @@ export const ConnectionGate: React.FC = () => {
       <header className="w-full">
         <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-3 px-4 py-4 md:px-6">
           <FinansLogo markSize={24} />
-          <div className="flex items-center gap-2">
-            <LanguageToggleButton className="h-9" />
-            <ThemeToggleButton className="h-9 w-9" />
+          <div className="flex items-center">
+            <SettingsPopover showCurrency={false} />
           </div>
         </div>
       </header>

@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
 import {
-  ChevronDown,
   Clock,
   Eye,
   EyeOff,
@@ -13,10 +12,10 @@ import { useFinansStore, type FinansTab } from '../store/useFinansStore';
 import { useI18n } from '../store/useLanguageStore';
 import { ConflictBanner } from './ConflictBanner';
 import { DataExportsModal } from './DataExportsModal';
+import { FileStatusPill } from './FileStatusPill';
 import { FocusRefreshBanner } from './FocusRefreshBanner';
-import { LanguageToggleButton } from './LanguageToggleButton';
 import { FinansLogo } from './Logo';
-import { ThemeToggleButton } from './ThemeToggleButton';
+import { SettingsPopover } from './SettingsPopover';
 
 interface NavItem {
   id: FinansTab;
@@ -52,10 +51,6 @@ export const AppShell: React.FC<AppShellProps> = ({
   const privacyBlur = useFinansStore((s) => s.privacyBlur);
   const togglePrivacyBlur = useFinansStore((s) => s.togglePrivacyBlur);
 
-  const fileConnectionStatus = useFinansStore((s) => s.fileConnectionStatus);
-  const fileName = useFinansStore((s) => s.fileName);
-  const isDirty = useFinansStore((s) => s.isDirty);
-
   const [internalFileMenuOpen, setInternalFileMenuOpen] = useState(false);
   const fileMenuOpen = dataExportsOpen ?? internalFileMenuOpen;
   const setFileMenuOpen = onDataExportsOpenChange ?? setInternalFileMenuOpen;
@@ -64,44 +59,13 @@ export const AppShell: React.FC<AppShellProps> = ({
   const primaryCtaLabel = isSelfDebtTab ? t.shell.addPurchase : t.shell.updateBalances;
   const handlePrimaryCta = isSelfDebtTab ? onOpenAddPurchase : onOpenBulkUpdate;
 
-  const statusLabel = (() => {
-    if (fileConnectionStatus === 'connected') {
-      return isDirty ? t.shell.statusSaving(fileName) : t.shell.statusLocal(fileName);
-    }
-    if (fileConnectionStatus === 'needs_permission') {
-      return t.shell.statusReconnect(fileName);
-    }
-    return isDirty ? t.shell.statusUnsaved(fileName) : t.shell.statusBrowserCopy(fileName);
-  })();
-
-  const statusDotColor = (() => {
-    if (fileConnectionStatus === 'connected' && !isDirty) return 'bg-delta-up';
-    if (fileConnectionStatus === 'needs_permission') return 'bg-cta-marigold';
-    if (isDirty) return 'bg-cta-marigold';
-    return 'bg-ink-muted';
-  })();
-
   return (
     <div className="min-h-screen bg-canvas text-ink-primary">
       <header className="sticky top-0 z-30 border-b border-border-hairline/70 bg-canvas/95">
-        <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-2 px-4 py-3 md:gap-3 md:px-6 md:py-4">
-          {/* Left: Brand Lockup + Quiet File Status */}
-          <div className="flex min-w-0 items-center gap-2.5 lg:gap-3">
+        <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-2 px-3 py-3 sm:px-4 md:gap-3 md:px-6 md:py-4">
+          {/* Left: Brand Lockup */}
+          <div className="flex min-w-0 items-center">
             <FinansLogo markSize={24} className="shrink-0" />
-            <button
-              type="button"
-              onClick={() => setFileMenuOpen(true)}
-              aria-expanded={fileMenuOpen}
-              aria-label={t.shell.dataMenuAria(statusLabel)}
-              className="hidden cursor-pointer items-center gap-1.5 rounded-full border border-border-hairline bg-elevated px-2.5 py-1 text-[12px] font-medium text-ink-muted transition-colors hover:text-ink-primary sm:inline-flex"
-            >
-              <span
-                className={`h-1.5 w-1.5 shrink-0 rounded-full ${statusDotColor}`}
-                aria-hidden="true"
-              />
-              <span className="max-w-[140px] truncate lg:max-w-[180px]">{statusLabel}</span>
-              <ChevronDown className="h-3 w-3 shrink-0" aria-hidden="true" />
-            </button>
           </div>
 
           {/* Center: Desktop Floating Pill Nav Dock */}
@@ -129,24 +93,9 @@ export const AppShell: React.FC<AppShellProps> = ({
             })}
           </nav>
 
-          {/* Right: Language + Theme + Privacy Blur + Single Sunny Marigold Primary CTA */}
+          {/* Right: File Status Pill · Privacy Toggle · Settings Gear · Primary CTA */}
           <div className="flex shrink-0 items-center gap-1.5 md:gap-2">
-            <button
-              type="button"
-              onClick={() => setFileMenuOpen(true)}
-              aria-expanded={fileMenuOpen}
-              aria-label={t.shell.dataMenuAria(statusLabel)}
-              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-elevated text-ink-muted hover:text-ink-primary sm:hidden"
-            >
-              <span
-                className={`h-2 w-2 rounded-full ${statusDotColor}`}
-                aria-hidden="true"
-              />
-            </button>
-
-            <LanguageToggleButton />
-
-            <ThemeToggleButton />
+            <FileStatusPill onOpenDataExports={() => setFileMenuOpen(true)} />
 
             <button
               type="button"
@@ -154,7 +103,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               aria-pressed={privacyBlur}
               aria-label={privacyBlur ? t.shell.showBalances : t.shell.hideBalances}
               title={privacyBlur ? t.shell.showBalancesTitle : t.shell.hideBalancesTitle}
-              className="inline-flex h-10 w-10 cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-elevated text-ink-muted transition-colors hover:text-ink-primary md:h-9 md:w-9"
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-elevated text-ink-muted transition-colors hover:text-ink-primary"
             >
               {privacyBlur ? (
                 <EyeOff className="h-4 w-4" aria-hidden="true" />
@@ -163,11 +112,13 @@ export const AppShell: React.FC<AppShellProps> = ({
               )}
             </button>
 
+            <SettingsPopover showCurrency />
+
             <button
               type="button"
               onClick={handlePrimaryCta}
               aria-label={primaryCtaLabel}
-              className="inline-flex h-10 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-cta-marigold px-3 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-[#E5A91E] md:h-9 md:px-4"
+              className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-cta-marigold px-2.5 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-[#E5A91E] md:px-4"
             >
               <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span className="hidden lg:inline">{primaryCtaLabel}</span>

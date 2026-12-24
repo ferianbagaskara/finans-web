@@ -161,4 +161,48 @@ describe('handleShortcutKeyEvent', () => {
       expect(modOpts.onOpenAdd).not.toHaveBeenCalled();
     }
   });
+
+  it('triggers onSave on Ctrl+S and Cmd+S outside editable elements', () => {
+    const onSave = vi.fn();
+    const opts = makeOptions({ onSave });
+
+    const ctrlEvent = makeKeyEvent({ key: 's', ctrlKey: true });
+    expect(handleShortcutKeyEvent(ctrlEvent, opts)).toBe(true);
+    expect(ctrlEvent.preventDefault).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledTimes(1);
+
+    const cmdEvent = makeKeyEvent({ key: 'S', metaKey: true });
+    expect(handleShortcutKeyEvent(cmdEvent, opts)).toBe(true);
+    expect(cmdEvent.preventDefault).toHaveBeenCalledTimes(1);
+    expect(onSave).toHaveBeenCalledTimes(2);
+  });
+
+  it('ignores Ctrl+S and Cmd+S inside editable elements or with Shift/Alt', () => {
+    const onSave = vi.fn();
+    const opts = makeOptions({ onSave });
+
+    for (const tagName of ['INPUT', 'TEXTAREA', 'SELECT']) {
+      const event = makeKeyEvent({
+        key: 's',
+        ctrlKey: true,
+        target: asTarget({ tagName }),
+      });
+      expect(handleShortcutKeyEvent(event, opts)).toBe(false);
+    }
+
+    const ceEvent = makeKeyEvent({
+      key: 's',
+      metaKey: true,
+      target: asTarget({ tagName: 'DIV', isContentEditable: true }),
+    });
+    expect(handleShortcutKeyEvent(ceEvent, opts)).toBe(false);
+
+    const shiftEvent = makeKeyEvent({ key: 's', ctrlKey: true, shiftKey: true });
+    expect(handleShortcutKeyEvent(shiftEvent, opts)).toBe(false);
+
+    const altEvent = makeKeyEvent({ key: 's', metaKey: true, altKey: true });
+    expect(handleShortcutKeyEvent(altEvent, opts)).toBe(false);
+
+    expect(onSave).not.toHaveBeenCalled();
+  });
 });

@@ -203,6 +203,7 @@ export interface FinansStoreState {
   disconnectLocalFile: () => Promise<void>;
   importFallbackJson: (input: string | Pick<File, 'text' | 'name'>) => Promise<void>;
   exportFallbackJson: (filename?: string) => Promise<{ blob: Blob; filename: string }>;
+  quickSave: () => Promise<boolean>;
   checkDiskOnWindowFocus: () => Promise<FocusRefreshCheckResult>;
   dismissNewerDiskBanner: () => void;
   reloadFromDisk: () => Promise<void>;
@@ -881,6 +882,42 @@ export function createFinansStore(
         });
         get().pushToast(toastText().exportedFile(exported.fileName), 'success');
         return { blob: exported.blob, filename: exported.fileName };
+      },
+
+      quickSave: async () => {
+        const state = get();
+        if (!state.isDocumentOpen) {
+          return false;
+        }
+        if (state.fileConnectionStatus === 'connected' && state.fileHandle) {
+          if (state.conflict) {
+            get().pushToast(toastText().conflictDetected, 'warning');
+            return false;
+          }
+          get().pushToast(toastText().savedToFile(state.fileName), 'success');
+          return true;
+        }
+        const targetName = state.fileName || DEFAULT_FINANS_FILENAME;
+        const exported = await exportFinansJsonFallback(state.data, {
+          fileName: targetName,
+          nowIso: resolveNowIso(),
+          kv: resolveKv(),
+          downloadTrigger: deps.downloadTrigger,
+        });
+        set({
+          fileName: exported.fileName,
+          lastSyncedMeta: exported.workingCopy.lastExportedMeta,
+          isDirty: false,
+          conflict: null,
+          recentFile: {
+            source: 'fallback_copy',
+            fileName: exported.fileName,
+            lastOpenedAt: exported.workingCopy.lastSavedAt,
+            isDirty: false,
+          },
+        });
+        get().pushToast(toastText().savedToFile(exported.fileName), 'success');
+        return true;
       },
 
       checkDiskOnWindowFocus: async () => {

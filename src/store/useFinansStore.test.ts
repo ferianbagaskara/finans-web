@@ -520,4 +520,56 @@ describe('useFinansStore', () => {
     expect(store.getState().data.selfDebtItems[0]?.purchasePrice).toBe(899.99);
     expect(store.getState().isDirty).toBe(true);
   });
+
+  it('quickSave shows a quiet saved toast when connected and downloads JSON when in dirty fallback mode', async () => {
+    const kv = createMemoryKvStore();
+    const mock = createMockHandle(makeTestData(1), 'granted');
+    const host: FilePickerHost = {
+      showOpenFilePicker: vi.fn(async () => [mock.handle]),
+      showSaveFilePicker: vi.fn(async () => mock.handle),
+    };
+    const downloadTrigger = vi.fn();
+
+    const connectedStore = createFinansStore({
+      kv,
+      host,
+      today: () => '2026-12-22',
+      nowIso: () => '2026-12-22T14:00:00.000Z',
+      downloadTrigger,
+    });
+
+    // Returns false when no document is open
+    expect(await connectedStore.getState().quickSave()).toBe(false);
+
+    await connectedStore.getState().openLocalFile();
+    connectedStore.getState().clearToasts();
+
+    expect(await connectedStore.getState().quickSave()).toBe(true);
+    expect(downloadTrigger).not.toHaveBeenCalled();
+    expect(connectedStore.getState().toasts[0]?.message).toBe('Saved to finance-data.json');
+
+    // Fallback dirty mode triggers JSON download and resets isDirty
+    const fallbackDownload = vi.fn();
+    const fallbackStore = createFinansStore({
+      kv: createMemoryKvStore(),
+      today: () => '2026-12-22',
+      nowIso: () => '2026-12-22T15:00:00.000Z',
+      downloadTrigger: fallbackDownload,
+    });
+
+    await fallbackStore.getState().createNewFile('finance-data.json', 'IDR');
+    await fallbackStore.getState().createAccount({
+      id: 'acc-fb',
+      name: 'Cash',
+      tier: 'full_liquid',
+      initialBalance: 1000,
+    });
+    expect(fallbackStore.getState().isDirty).toBe(true);
+    fallbackStore.getState().clearToasts();
+
+    expect(await fallbackStore.getState().quickSave()).toBe(true);
+    expect(fallbackDownload).toHaveBeenCalledTimes(1);
+    expect(fallbackStore.getState().isDirty).toBe(false);
+    expect(fallbackStore.getState().toasts[0]?.message).toBe('Saved to finance-data.json');
+  });
 });

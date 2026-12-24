@@ -61,6 +61,7 @@ export function App() {
   const activeTab = useFinansStore((s) => s.activeTab);
   const setActiveTab = useFinansStore((s) => s.setActiveTab);
   const togglePrivacyBlur = useFinansStore((s) => s.togglePrivacyBlur);
+  const quickSave = useFinansStore((s) => s.quickSave);
   const hydrateStorage = useFinansStore((s) => s.hydrateStorage);
   const checkDiskOnWindowFocus = useFinansStore((s) => s.checkDiskOnWindowFocus);
 
@@ -123,6 +124,10 @@ export function App() {
     }
   }, [activeTab, openAddAccount, openAddPurchase]);
 
+  const handleQuickSave = useCallback(() => {
+    void quickSave();
+  }, [quickSave]);
+
   const anyOverlayOpen =
     bulkUpdateOpen || dataExportsOpen || accountModal.open || selfDebtModal.open;
 
@@ -133,6 +138,7 @@ export function App() {
     onOpenBulkUpdate: openBulkUpdate,
     onOpenAdd: handleOpenAddForTab,
     onTogglePrivacyBlur: togglePrivacyBlur,
+    onSave: isDocumentOpen ? handleQuickSave : undefined,
   });
 
   if (!isHydrated) {
