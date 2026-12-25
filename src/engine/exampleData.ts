@@ -204,16 +204,24 @@ export function createExampleFinanceData(
     );
   }
 
+  const sampleLatestNotes: Readonly<Record<string, string>> = {
+    'acc-bca-tahapan': 'After monthly salary & insurance payment',
+    'acc-sbr-bond': 'Coupon credited, matures soon',
+  };
+
   const snapshots: Snapshot[] = [];
   for (const spec of balanceSpecs) {
     for (let i = 0; i < monthDates.length; i += 1) {
       const date = monthDates[i]!;
       const balance = spec.balances[i]!;
+      const note =
+        i === monthDates.length - 1 ? sampleLatestNotes[spec.accountId] : undefined;
       snapshots.push({
         id: `snap-${spec.accountId}-${date}`,
         accountId: spec.accountId,
         date,
         balance,
+        ...(note ? { note } : {}),
       });
     }
   }

@@ -92,6 +92,16 @@ describe('createExampleFinanceData', () => {
     }
   });
 
+  it('includes sample snapshot notes on the latest snapshots only', () => {
+    const today = '2026-12-23';
+    const data = createExampleFinanceData(today);
+    const notesOnToday = data.snapshots.filter(
+      (s) => s.date === today && typeof s.note === 'string' && s.note.trim().length > 0,
+    );
+    expect(notesOnToday.length).toBeGreaterThanOrEqual(2);
+    expect(notesOnToday.every((s) => (s.note?.length ?? 0) <= 200)).toBe(true);
+  });
+
   it('contains zero forbidden terms in serialized output', () => {
     const serialized = JSON.stringify(createExampleFinanceData('2026-12-23'));
     expect(serialized).not.toMatch(FORBIDDEN_TERMS_RE);

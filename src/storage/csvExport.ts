@@ -2,6 +2,7 @@ import { resolveCurrency } from '../engine/currency';
 import { todayISODate } from '../engine/dates';
 import { evaluateSelfDebtItem } from '../engine/selfDebt';
 import type { FinansData, ISODate } from '../engine/types';
+import { getSnapshotNote } from '../engine/wealth';
 import { serializeFinansData } from './fileSystem';
 
 export type CsvCellValue = string | number | boolean | null | undefined;
@@ -107,7 +108,7 @@ export function buildSnapshotsCsv(data: FinansData): string {
       account?.maturityDate ?? '',
       currency,
       snap.balance.toFixed(2),
-      snap.note ?? '',
+      getSnapshotNote(snap) ?? '',
     ];
   });
 

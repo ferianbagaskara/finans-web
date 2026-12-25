@@ -1,7 +1,7 @@
 # FINANS — Build Progress
 
 **Repository:** `ferianbagaskara/finans-web` (`https://ferianbagaskara.github.io/finans-web/`)
-**Current Phase:** Phase 12 — Scoped Deployment & Startup Recovery Hardening (Complete)
+**Current Phase:** Phase 13 — Privacy Mode, Sorting & Snapshot Notes (Complete)
 **Stack:** Archetype 1 (React 19 + TS + Vite 6 + Tailwind v4 + Zustand + Recharts v3 + Radix Dialog + Zod + idb-keyval + Vitest)
 **License:** MIT (commercial-safe permissive deps only)
 **Last Updated:** 2026-12-25
@@ -62,16 +62,17 @@
   - [x] Updated `selfDebt.ts` to sum unrounded burns and round once to 2 decimals; preserved currency in `conflictGuard.ts` & `useFinansStore.ts`
   - [x] Added 2-decimal `formatCurrency` & in-progress decimal input helpers; updated CSV exports with `currency` column
   - [x] Added currency selectors in `ConnectionGate` & `DataExportsModal`, width/font polish across KPIs & 7-col table, and synced `README.md` & `docs/PRD.md`
-- [x] **Phase 10: File Status Pill, Gear Settings & Quick Save**
-  - [x] Added `FileStatusPill.tsx`, `SettingsPopover.tsx`, `quickSave()`, global `Ctrl+S`/`Cmd+S` shortcut, unit tests, and `README.md` sync
+- [x] **Phase 10: File Status Pill, Gear Settings & Quick Save** — Added `FileStatusPill.tsx`, `SettingsPopover.tsx`, `quickSave()`, global `Ctrl+S`/`Cmd+S` shortcut, unit tests, and `README.md` sync.
 - [x] **Phase 11: Deployment Blank-Screen Hardening** — Workbox `cleanupOutdatedCaches`/`skipWaiting`/`clientsClaim` + scoped `NavigationRoute`, `recovery.ts`, `ErrorBoundary.tsx`, defensive hydration, `bootNotice`.
-- [x] **Phase 12: Scoped Deployment & Startup Recovery Hardening**
-  - [x] Scoped Workbox `cacheId: 'finans-web'` & `__FINANS_BUILD_ID__` (`vite.config.ts`, `src/vite-env.d.ts`); replaced origin-wide clears with FINANS-only matchers/cleanup (`src/lib/recovery.ts`) isolating sibling apps (e.g. Gimme)
-  - [x] Separated `recoverAppCache()` (SW/caches/sessionStorage only) from 2-step `resetFinansBrowserData()` in `ErrorBoundary.tsx`; gated `vite:preloadError` reload by `buildId` + `canSafelyReloadForDeployment()` (`src/storage/kv.ts`, `src/store/useFinansStore.ts`)
-  - [x] Preserved incompatible IndexedDB records (`finans:preserved-incompatible-copy:v1`) with Export/Discard UI (`fallback.ts`, `ConnectionGate.tsx`), retained valid handles on permission loss (`fileSystem.ts`), surfaced dirty fallback edits, and added static HTML + `public/boot-fallback.js` fallback
+- [x] **Phase 12: Scoped Deployment & Startup Recovery Hardening** — Scoped Workbox `cacheId: 'finans-web'`, `__FINANS_BUILD_ID__`, FINANS-only cleanup (`recovery.ts`), `recoverAppCache()` vs 2-step `resetFinansBrowserData()`, `vite:preloadError` retry cap, preserved incompatible IDB records, handle retention on permission loss, and `public/boot-fallback.js`.
+- [x] **Phase 13: Privacy Mode, Sorting & Snapshot Notes**
+  - [x] Hidden charts in Privacy Mode via `PrivacyChartPlaceholder.tsx` (Overview & Insights); kept Liquidity Allocation % unmasked on Wealth & removed amount from bar tooltip when hidden
+  - [x] Updated Overview Active Self-Debt caption to `Monthly burn` / `Beban bulanan`
+  - [x] Added pure TS `src/engine/sorting.ts` + clickable `aria-sort` headers on Wealth (per-tier) and Self-Debt (7 columns + mobile sort bar)
+  - [x] Added optional `notes?: Record<string, string>` (200-char trimmed cap, omitted when empty) in `schema.ts`, latest-snapshot-only `getSnapshotNote()`, `BulkUpdateDrawer` note inputs (date-synced), Wealth `Note` column + mobile note (blurred in Privacy Mode), CSV export + sample notes
 
 ## Verification Snapshot
 - `npm run typecheck`: pass (`tsc --noEmit`, 0 errors)
-- `npm test`: pass (16 test files, 107 tests passed)
-- `npm run build`: pass (`vite build`, 60 PWA precache entries, 1380.12 KiB, entry `index-B-G8nSDR.js` `118.63 kB` / `33.70 kB` gzip)
-- Persistent-profile checks: Webview in-place upgrade (`v1.1.2` → hardened build) & 5-step Chrome CDP check passed (cache transition, Gimme isolation, missing entry JS fallback + Refresh app cache, CSS-only fallback, incompatible IDB preservation)
+- `npm test`: pass (17 test files, 112 tests passed)
+- `npm run build`: pass (`vite build`, 61 PWA precache entries, 1396.81 KiB, entry `index-F2dRcdNv.js` `119.85 kB` / `34.19 kB` gzip)
+- Preview check: `npm run preview` served `/finans-web/` with HTTP 200 (CSP + `boot-fallback.js` confirmed)

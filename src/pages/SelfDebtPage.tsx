@@ -1,8 +1,14 @@
 import React, { useMemo, useState } from 'react';
-import { Pencil, Plus, RotateCcw } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Pencil, Plus, RotateCcw } from 'lucide-react';
 import { DEFAULT_CURRENCY, roundTo2 } from '../engine/currency';
 import { todayISODate } from '../engine/dates';
 import { computeSelfDebtTotals, evaluateSelfDebtItems } from '../engine/selfDebt';
+import {
+  sortSelfDebtViews,
+  toggleSortState,
+  type SelfDebtSortKey,
+  type SortState,
+} from '../engine/sorting';
 import type { SelfDebtItem, SelfDebtStatus } from '../engine/types';
 import { PrivacyValue } from '../components/PrivacyValue';
 import {
@@ -30,7 +36,28 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
   const pushToast = useFinansStore((s) => s.pushToast);
 
   const [filter, setFilter] = useState<SelfDebtStatus>('active');
+  const [sort, setSort] = useState<SortState<SelfDebtSortKey> | null>(null);
   const today = todayISODate();
+
+  const handleSort = (key: SelfDebtSortKey) => {
+    setSort((prev) => toggleSortState(prev, key));
+  };
+
+  const renderSortIcon = (key: SelfDebtSortKey) => {
+    if (!sort || sort.key !== key) {
+      return <ArrowUpDown className="h-3 w-3 shrink-0 opacity-60" aria-hidden="true" />;
+    }
+    return sort.direction === 'asc' ? (
+      <ArrowUp className="h-3 w-3 shrink-0 text-ink-primary" aria-hidden="true" />
+    ) : (
+      <ArrowDown className="h-3 w-3 shrink-0 text-ink-primary" aria-hidden="true" />
+    );
+  };
+
+  const getAriaSort = (key: SelfDebtSortKey): 'none' | 'ascending' | 'descending' => {
+    if (!sort || sort.key !== key) return 'none';
+    return sort.direction === 'asc' ? 'ascending' : 'descending';
+  };
 
   const views = useMemo(
     () => evaluateSelfDebtItems(selfDebtItems, today),
@@ -43,14 +70,8 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
 
   const filteredViews = useMemo(() => {
     const list = views.filter((v) => v.status === effectiveFilter);
-    return list.sort((a, b) => {
-      if (effectiveFilter === 'active') {
-        if (b.rawMonthlyBurn !== a.rawMonthlyBurn) return b.rawMonthlyBurn - a.rawMonthlyBurn;
-        return a.item.name.localeCompare(b.item.name);
-      }
-      return b.item.boughtDate.localeCompare(a.item.boughtDate);
-    });
-  }, [views, effectiveFilter]);
+    return sortSelfDebtViews(list, sort, effectiveFilter);
+  }, [views, effectiveFilter, sort]);
 
   const filteredTotals = useMemo(() => {
     if (effectiveFilter === 'active') {
@@ -237,38 +258,103 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
               <table className="w-full border-collapse text-left text-[12px] xl:text-[13px]">
                 <thead>
                   <tr className="border-b border-border-hairline bg-canvas text-[11px] font-medium text-ink-muted">
-                    <th scope="col" className="px-3.5 py-2.5 font-medium xl:px-4">
-                      {t.selfDebt.colItem}
-                    </th>
-                    <th scope="col" className="px-2.5 py-2.5 font-medium whitespace-nowrap xl:px-3">
-                      {t.selfDebt.colBoughtDate}
+                    <th
+                      scope="col"
+                      aria-sort={getAriaSort('item')}
+                      className="px-3.5 py-2.5 font-medium xl:px-4"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleSort('item')}
+                        className="inline-flex cursor-pointer items-center gap-1 font-medium text-ink-muted transition-colors hover:text-ink-primary"
+                      >
+                        <span>{t.selfDebt.colItem}</span>
+                        {renderSortIcon('item')}
+                      </button>
                     </th>
                     <th
                       scope="col"
-                      className="px-2.5 py-2.5 text-right font-medium whitespace-nowrap xl:px-3"
+                      aria-sort={getAriaSort('boughtDate')}
+                      className="px-2.5 py-2.5 font-medium whitespace-nowrap xl:px-3"
                     >
-                      {t.selfDebt.colPrice}
+                      <button
+                        type="button"
+                        onClick={() => handleSort('boughtDate')}
+                        className="inline-flex cursor-pointer items-center gap-1 font-medium whitespace-nowrap text-ink-muted transition-colors hover:text-ink-primary"
+                      >
+                        <span>{t.selfDebt.colBoughtDate}</span>
+                        {renderSortIcon('boughtDate')}
+                      </button>
                     </th>
                     <th
                       scope="col"
+                      aria-sort={getAriaSort('price')}
                       className="px-2.5 py-2.5 text-right font-medium whitespace-nowrap xl:px-3"
                     >
-                      {t.selfDebt.colRemaining}
+                      <button
+                        type="button"
+                        onClick={() => handleSort('price')}
+                        className="ml-auto inline-flex cursor-pointer items-center gap-1 font-medium whitespace-nowrap text-ink-muted transition-colors hover:text-ink-primary"
+                      >
+                        <span>{t.selfDebt.colPrice}</span>
+                        {renderSortIcon('price')}
+                      </button>
                     </th>
                     <th
                       scope="col"
+                      aria-sort={getAriaSort('remaining')}
                       className="px-2.5 py-2.5 text-right font-medium whitespace-nowrap xl:px-3"
                     >
-                      {t.selfDebt.colMonthlyBurn}
+                      <button
+                        type="button"
+                        onClick={() => handleSort('remaining')}
+                        className="ml-auto inline-flex cursor-pointer items-center gap-1 font-medium whitespace-nowrap text-ink-muted transition-colors hover:text-ink-primary"
+                      >
+                        <span>{t.selfDebt.colRemaining}</span>
+                        {renderSortIcon('remaining')}
+                      </button>
                     </th>
                     <th
                       scope="col"
+                      aria-sort={getAriaSort('monthlyBurn')}
                       className="px-2.5 py-2.5 text-right font-medium whitespace-nowrap xl:px-3"
                     >
-                      {t.selfDebt.colDailyBurn}
+                      <button
+                        type="button"
+                        onClick={() => handleSort('monthlyBurn')}
+                        className="ml-auto inline-flex cursor-pointer items-center gap-1 font-medium whitespace-nowrap text-ink-muted transition-colors hover:text-ink-primary"
+                      >
+                        <span>{t.selfDebt.colMonthlyBurn}</span>
+                        {renderSortIcon('monthlyBurn')}
+                      </button>
                     </th>
-                    <th scope="col" className="min-w-[180px] px-3.5 py-2.5 font-medium xl:min-w-[200px] xl:px-4">
-                      {t.selfDebt.colProgress}
+                    <th
+                      scope="col"
+                      aria-sort={getAriaSort('dailyBurn')}
+                      className="px-2.5 py-2.5 text-right font-medium whitespace-nowrap xl:px-3"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleSort('dailyBurn')}
+                        className="ml-auto inline-flex cursor-pointer items-center gap-1 font-medium whitespace-nowrap text-ink-muted transition-colors hover:text-ink-primary"
+                      >
+                        <span>{t.selfDebt.colDailyBurn}</span>
+                        {renderSortIcon('dailyBurn')}
+                      </button>
+                    </th>
+                    <th
+                      scope="col"
+                      aria-sort={getAriaSort('progress')}
+                      className="min-w-[180px] px-3.5 py-2.5 font-medium xl:min-w-[200px] xl:px-4"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleSort('progress')}
+                        className="inline-flex cursor-pointer items-center gap-1 font-medium whitespace-nowrap text-ink-muted transition-colors hover:text-ink-primary"
+                      >
+                        <span>{t.selfDebt.colProgress}</span>
+                        {renderSortIcon('progress')}
+                      </button>
                     </th>
                   </tr>
                 </thead>
@@ -427,6 +513,66 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
 
             {/* Mobile Stacked Cards */}
             <div className="flex flex-col gap-3 md:hidden">
+              <div className="flex items-center gap-2">
+                <label
+                  htmlFor="self-debt-mobile-sort"
+                  className="shrink-0 text-[12px] font-medium text-ink-muted"
+                >
+                  {t.common.sortBy}
+                </label>
+                <select
+                  id="self-debt-mobile-sort"
+                  value={sort?.key ?? ''}
+                  onChange={(e) => {
+                    const value = e.target.value as SelfDebtSortKey | '';
+                    if (!value) {
+                      setSort(null);
+                    } else {
+                      setSort((prev) => ({
+                        key: value,
+                        direction: prev?.key === value ? prev.direction : 'asc',
+                      }));
+                    }
+                  }}
+                  className="min-w-0 flex-1 rounded-xl border border-border-hairline bg-elevated px-3 py-1.5 text-[12px] font-medium text-ink-primary outline-none focus:border-ink-slate"
+                >
+                  <option value="">{t.common.sortDefault}</option>
+                  <option value="item">{t.selfDebt.colItem}</option>
+                  <option value="boughtDate">{t.selfDebt.colBoughtDate}</option>
+                  <option value="price">{t.selfDebt.colPrice}</option>
+                  <option value="remaining">{t.selfDebt.colRemaining}</option>
+                  <option value="monthlyBurn">{t.selfDebt.colMonthlyBurn}</option>
+                  <option value="dailyBurn">{t.selfDebt.colDailyBurn}</option>
+                  <option value="progress">{t.selfDebt.colProgress}</option>
+                </select>
+                {sort && (
+                  <button
+                    type="button"
+                    aria-label={
+                      sort.direction === 'asc'
+                        ? t.common.sortDescending
+                        : t.common.sortAscending
+                    }
+                    onClick={() =>
+                      setSort((prev) =>
+                        prev
+                          ? {
+                              key: prev.key,
+                              direction: prev.direction === 'asc' ? 'desc' : 'asc',
+                            }
+                          : null,
+                      )
+                    }
+                    className="inline-flex h-[34px] w-[34px] shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border-hairline bg-surface text-ink-primary transition-colors hover:bg-canvas"
+                  >
+                    {sort.direction === 'asc' ? (
+                      <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                    ) : (
+                      <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                  </button>
+                )}
+              </div>
               {filteredViews.map((view) => {
                 const clampedPct = Math.max(0, Math.min(100, view.paidOffPercent));
                 return (
