@@ -193,6 +193,13 @@ describe('csvExport', () => {
           balance: 1000,
           note: '@mention',
         },
+        {
+          id: 's-2',
+          accountId: 'acc-1',
+          date: '2026-12-23',
+          balance: 1200,
+          notes: { 'acc-1': '=CMD("calc")' },
+        },
       ],
       selfDebtItems: [
         {
@@ -209,6 +216,7 @@ describe('csvExport', () => {
     const snapCsv = buildSnapshotsCsv(data);
     expect(snapCsv).toContain('"\'=HYPERLINK(""https://evil.example"")"');
     expect(snapCsv).toContain(",'@mention");
+    expect(snapCsv).toContain(',"\'=CMD(""calc"")"');
 
     const debtCsv = buildSelfDebtCsv(data, '2026-12-22');
     expect(debtCsv).toContain(",'+Laptop,");

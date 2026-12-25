@@ -6,6 +6,7 @@ import {
   monthEvalDate,
   toYearMonth,
 } from './dates';
+import { normalizeSnapshotNote } from './schema';
 import {
   LIQUIDITY_TIERS,
   type Account,
@@ -25,7 +26,19 @@ export interface SnapshotUpsertInput {
   date: ISODate;
   balance: number;
   id?: string;
-  note?: string;
+  note?: string | null;
+}
+
+/**
+ * Resolves a snapshot's note text from `snapshot.note` or `snapshot.notes[accountId]`.
+ * Returns trimmed text if non-empty, otherwise `null`.
+ */
+export function getSnapshotNote(snapshot: Snapshot): string | null {
+  const direct = snapshot.note?.trim();
+  if (direct) return direct;
+  const mapped = snapshot.notes?.[snapshot.accountId]?.trim();
+  if (mapped) return mapped;
+  return null;
 }
 
 /**
@@ -45,19 +58,28 @@ export function upsertSnapshot(
     const updated: Snapshot = {
       ...existing,
       balance: input.balance,
-      ...(input.note !== undefined ? { note: input.note } : {}),
     };
+    if (input.note !== undefined) {
+      const normalized = normalizeSnapshotNote(input.note);
+      if (normalized !== undefined) {
+        updated.note = normalized;
+      } else {
+        delete updated.note;
+      }
+      delete updated.notes;
+    }
     const next = snapshots.slice();
     next[existingIdx] = updated;
     return next;
   }
 
+  const normalizedNote = normalizeSnapshotNote(input.note);
   const created: Snapshot = {
     id: input.id ?? `snap-${input.accountId}-${input.date}`,
     accountId: input.accountId,
     date: input.date,
     balance: input.balance,
-    ...(input.note !== undefined ? { note: input.note } : {}),
+    ...(normalizedNote !== undefined ? { note: normalizedNote } : {}),
   };
   return [...snapshots, created];
 }
@@ -120,6 +142,7 @@ function computeAccountBalances(
       account,
       balance: latest ? latest.balance : 0,
       updatedAt: latest ? latest.date : null,
+      note: latest ? getSnapshotNote(latest) : null,
       isMaturingSoon,
       daysToMaturity,
     };

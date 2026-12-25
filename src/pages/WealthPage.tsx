@@ -1,7 +1,13 @@
-import React, { useMemo } from 'react';
-import { Pencil, Plus } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Pencil, Plus } from 'lucide-react';
 import { DEFAULT_CURRENCY } from '../engine/currency';
 import { todayISODate } from '../engine/dates';
+import {
+  sortWealthAccounts,
+  toggleSortState,
+  type SortState,
+  type WealthSortKey,
+} from '../engine/sorting';
 import { LIQUIDITY_TIERS, type Account, type LiquidityTier } from '../engine/types';
 import { computeWealthSummary } from '../engine/wealth';
 import { PrivacyValue } from '../components/PrivacyValue';
@@ -22,6 +28,44 @@ export const WealthPage: React.FC<WealthPageProps> = ({
   const accounts = useFinansStore((s) => s.data.accounts);
   const snapshots = useFinansStore((s) => s.data.snapshots);
   const currency = useFinansStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
+  const privacyBlur = useFinansStore((s) => s.privacyBlur);
+
+  const [tierSorts, setTierSorts] = useState<
+    Record<LiquidityTier, SortState<WealthSortKey> | null>
+  >({
+    full_liquid: null,
+    semi_liquid: null,
+    non_liquid: null,
+  });
+
+  const handleTierSort = (tier: LiquidityTier, key: WealthSortKey) => {
+    setTierSorts((prev) => ({
+      ...prev,
+      [tier]: toggleSortState(prev[tier], key),
+    }));
+  };
+
+  const renderSortIcon = (
+    activeSort: SortState<WealthSortKey> | null,
+    key: WealthSortKey,
+  ) => {
+    if (!activeSort || activeSort.key !== key) {
+      return <ArrowUpDown className="h-3 w-3 shrink-0 opacity-60" aria-hidden="true" />;
+    }
+    return activeSort.direction === 'asc' ? (
+      <ArrowUp className="h-3 w-3 shrink-0 text-ink-primary" aria-hidden="true" />
+    ) : (
+      <ArrowDown className="h-3 w-3 shrink-0 text-ink-primary" aria-hidden="true" />
+    );
+  };
+
+  const getAriaSort = (
+    activeSort: SortState<WealthSortKey> | null,
+    key: WealthSortKey,
+  ): 'none' | 'ascending' | 'descending' => {
+    if (!activeSort || activeSort.key !== key) return 'none';
+    return activeSort.direction === 'asc' ? 'ascending' : 'descending';
+  };
 
   const today = todayISODate();
 
@@ -124,7 +168,11 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                     width: `${tierSummary.sharePercent}%`,
                     backgroundColor: meta.fill,
                   }}
-                  title={`${meta.label}: ${formatPercent(tierSummary.sharePercent, 1, lang)} (${formatCurrency(tierSummary.total, currency, lang)})`}
+                  title={
+                    privacyBlur
+                      ? `${meta.label}: ${formatPercent(tierSummary.sharePercent, 1, lang)}`
+                      : `${meta.label}: ${formatPercent(tierSummary.sharePercent, 1, lang)} (${formatCurrency(tierSummary.total, currency, lang)})`
+                  }
                   className="flex h-full items-center justify-center overflow-hidden px-2 text-[12px] font-semibold text-ink-on-bright tabular-nums"
                 >
                   {showLabel && (
@@ -161,10 +209,8 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                   />
                   {meta.label}
                 </span>
-                <span className="text-ink-muted tabular-nums">
-                  <PrivacyValue className="font-semibold text-ink-primary">
-                    {formatPercent(tierSummary.sharePercent, 1, lang)}
-                  </PrivacyValue>
+                <span className="font-semibold text-ink-primary tabular-nums">
+                  {formatPercent(tierSummary.sharePercent, 1, lang)}
                 </span>
               </div>
             );
@@ -177,6 +223,8 @@ export const WealthPage: React.FC<WealthPageProps> = ({
         {LIQUIDITY_TIERS.map((tier) => {
           const tierSummary = summary.byTier[tier];
           const meta = getTierMeta(tier, lang);
+          const activeSort = tierSorts[tier];
+          const sortedAccounts = sortWealthAccounts(tierSummary.accounts, activeSort);
 
           return (
             <section
@@ -234,22 +282,58 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                   <table className="w-full border-collapse text-left text-[13px] md:text-[14px]">
                     <thead>
                       <tr className="border-b border-border-hairline bg-canvas text-[11px] font-medium text-ink-muted md:text-[12px]">
-                        <th scope="col" className="px-4 py-2.5 font-medium">
-                          {t.wealth.colAccount}
-                        </th>
-                        <th scope="col" className="px-4 py-2.5 font-medium whitespace-nowrap">
-                          {t.wealth.colUpdated}
+                        <th
+                          scope="col"
+                          aria-sort={getAriaSort(activeSort, 'account')}
+                          className="px-4 py-2.5 font-medium"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleTierSort(tier, 'account')}
+                            className="inline-flex cursor-pointer items-center gap-1 font-medium text-ink-muted transition-colors hover:text-ink-primary"
+                          >
+                            <span>{t.wealth.colAccount}</span>
+                            {renderSortIcon(activeSort, 'account')}
+                          </button>
                         </th>
                         <th
                           scope="col"
+                          aria-sort={getAriaSort(activeSort, 'updatedAt')}
+                          className="px-4 py-2.5 font-medium whitespace-nowrap"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleTierSort(tier, 'updatedAt')}
+                            className="inline-flex cursor-pointer items-center gap-1 font-medium whitespace-nowrap text-ink-muted transition-colors hover:text-ink-primary"
+                          >
+                            <span>{t.wealth.colUpdated}</span>
+                            {renderSortIcon(activeSort, 'updatedAt')}
+                          </button>
+                        </th>
+                        <th
+                          scope="col"
+                          aria-sort={getAriaSort(activeSort, 'balance')}
                           className="px-4 py-2.5 text-right font-medium whitespace-nowrap"
                         >
-                          {t.wealth.colBalance}
+                          <button
+                            type="button"
+                            onClick={() => handleTierSort(tier, 'balance')}
+                            className="ml-auto inline-flex cursor-pointer items-center gap-1 font-medium whitespace-nowrap text-ink-muted transition-colors hover:text-ink-primary"
+                          >
+                            <span>{t.wealth.colBalance}</span>
+                            {renderSortIcon(activeSort, 'balance')}
+                          </button>
+                        </th>
+                        <th
+                          scope="col"
+                          className="hidden px-4 py-2.5 font-medium whitespace-nowrap md:table-cell"
+                        >
+                          {t.wealth.colNote}
                         </th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-border-hairline">
-                      {tierSummary.accounts.map((view) => (
+                      {sortedAccounts.map((view) => (
                         <tr key={view.account.id} className="hover:bg-canvas/50">
                           <td className="px-4 py-3">
                             <div className="flex flex-wrap items-center gap-2">
@@ -288,7 +372,29 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                             {formatShortDate(view.updatedAt, lang)}
                           </td>
                           <td className="px-4 py-3 text-right font-medium text-ink-primary tabular-nums whitespace-nowrap">
-                            <PrivacyValue>{formatCurrency(view.balance, currency, lang)}</PrivacyValue>
+                            <div>
+                              <PrivacyValue>{formatCurrency(view.balance, currency, lang)}</PrivacyValue>
+                            </div>
+                            {view.note && (
+                              <p className="mt-0.5 max-w-[160px] ml-auto truncate text-[11px] font-normal text-ink-muted md:hidden">
+                                <PrivacyValue className="block truncate">{view.note}</PrivacyValue>
+                              </p>
+                            )}
+                          </td>
+                          <td className="hidden px-4 py-3 text-[12px] text-ink-muted md:table-cell">
+                            {view.note ? (
+                              <span
+                                title={privacyBlur ? undefined : view.note}
+                                tabIndex={privacyBlur ? undefined : 0}
+                                className="block max-w-[220px] truncate outline-none focus-visible:rounded focus-visible:outline-2 focus-visible:outline-ink-slate"
+                              >
+                                <PrivacyValue className="block max-w-[220px] truncate">
+                                  {view.note}
+                                </PrivacyValue>
+                              </span>
+                            ) : (
+                              '—'
+                            )}
                           </td>
                         </tr>
                       ))}
@@ -301,6 +407,7 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                         <td className="px-4 py-2.5 text-right tabular-nums whitespace-nowrap">
                           <PrivacyValue>{formatCurrency(tierSummary.total, currency, lang)}</PrivacyValue>
                         </td>
+                        <td className="hidden px-4 py-2.5 md:table-cell" />
                       </tr>
                     </tfoot>
                   </table>

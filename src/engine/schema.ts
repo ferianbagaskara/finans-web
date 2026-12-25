@@ -9,6 +9,19 @@ import type { FinansData } from './types';
 
 export const MAX_FINANS_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 export const MAX_FINANS_AMOUNT = 1e15;
+export const MAX_SNAPSHOT_NOTE_LENGTH = 200;
+
+/**
+ * Normalizes a snapshot note: trims whitespace, omits empty values,
+ * and caps length at MAX_SNAPSHOT_NOTE_LENGTH (200 chars).
+ */
+export function normalizeSnapshotNote(
+  raw: string | null | undefined,
+): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim().slice(0, MAX_SNAPSHOT_NOTE_LENGTH);
+  return trimmed.length > 0 ? trimmed : undefined;
+}
 
 const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -50,12 +63,15 @@ const AccountSchema = z.looseObject({
   createdAt: ISODateSchema.optional(),
 });
 
+const SnapshotNoteSchema = z.string().trim().max(MAX_SNAPSHOT_NOTE_LENGTH);
+
 const SnapshotSchema = z.looseObject({
   id: z.string().min(1),
   accountId: z.string().min(1),
   date: ISODateSchema,
   balance: z.number().finite().min(0).max(MAX_FINANS_AMOUNT),
-  note: z.string().optional(),
+  note: SnapshotNoteSchema.optional(),
+  notes: z.record(z.string().min(1), SnapshotNoteSchema).optional(),
 });
 
 const SelfDebtItemSchema = z

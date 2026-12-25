@@ -38,6 +38,7 @@ export interface Snapshot {
   date: ISODate;
   balance: number;
   note?: string;
+  notes?: Record<string, string>;
   [key: string]: unknown;
 }
 
@@ -69,6 +70,7 @@ export interface AccountBalanceView {
   account: Account;
   balance: number;
   updatedAt: ISODate | null;
+  note: string | null;
   isMaturingSoon: boolean;
   daysToMaturity: number | null;
 }

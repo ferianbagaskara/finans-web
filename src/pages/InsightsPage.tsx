@@ -26,6 +26,7 @@ import {
   type SelfDebtHistoryPoint,
 } from '../engine/types';
 import { computeMomPercent, computeMonthlyWealthSeries } from '../engine/wealth';
+import { PrivacyChartPlaceholder } from '../components/PrivacyChartPlaceholder';
 import { PrivacyValue } from '../components/PrivacyValue';
 import { RangePills } from '../components/RangePills';
 import type { Language, TranslationDict } from '../i18n';
@@ -179,6 +180,7 @@ export const InsightsPage: React.FC = () => {
   const currency = useFinansStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
   const insightsRange = useFinansStore((s) => s.insightsRange);
   const setInsightsRange = useFinansStore((s) => s.setInsightsRange);
+  const privacyBlur = useFinansStore((s) => s.privacyBlur);
   const theme = useThemeStore((s) => s.theme);
   const chart = useMemo(() => getChartPalette(theme), [theme]);
 
@@ -361,7 +363,9 @@ export const InsightsPage: React.FC = () => {
             ))}
           </div>
 
-          {snapshots.length === 0 || wealthSeries.length === 0 ? (
+          {privacyBlur ? (
+            <PrivacyChartPlaceholder className="mt-4 h-[260px] md:h-[280px]" />
+          ) : snapshots.length === 0 || wealthSeries.length === 0 ? (
             <div className="mt-4 flex h-[260px] flex-col items-center justify-center rounded-xl border border-dashed border-border-hairline px-6 text-center md:h-[280px]">
               <p className="text-[13px] font-medium text-ink-primary">
                 {t.insights.noWealthHistoryTitle}
@@ -488,7 +492,9 @@ export const InsightsPage: React.FC = () => {
             </p>
           </div>
 
-          {growthBars.length === 0 ? (
+          {privacyBlur ? (
+            <PrivacyChartPlaceholder className="mt-7 h-[260px] md:h-[280px]" />
+          ) : growthBars.length === 0 ? (
             <div className="mt-7 flex h-[260px] flex-col items-center justify-center rounded-xl border border-dashed border-border-hairline px-6 text-center md:h-[280px]">
               <p className="text-[13px] font-medium text-ink-primary">
                 {t.insights.notEnoughDataTitle}
@@ -552,7 +558,9 @@ export const InsightsPage: React.FC = () => {
             </p>
           </div>
 
-          {selfDebtItems.length === 0 || debtHistory.length === 0 ? (
+          {privacyBlur ? (
+            <PrivacyChartPlaceholder className="mt-4 h-[240px] md:h-[260px]" />
+          ) : selfDebtItems.length === 0 || debtHistory.length === 0 ? (
             <div className="mt-4 flex h-[240px] flex-col items-center justify-center rounded-xl border border-dashed border-border-hairline px-6 text-center md:h-[260px]">
               <p className="text-[13px] font-medium text-ink-primary">
                 {t.insights.noDebtHistoryTitle}
@@ -621,7 +629,9 @@ export const InsightsPage: React.FC = () => {
             </p>
           </div>
 
-          {selfDebtItems.length === 0 || debtHistory.length === 0 ? (
+          {privacyBlur ? (
+            <PrivacyChartPlaceholder className="mt-4 h-[240px] md:h-[260px]" />
+          ) : selfDebtItems.length === 0 || debtHistory.length === 0 ? (
             <div className="mt-4 flex h-[240px] flex-col items-center justify-center rounded-xl border border-dashed border-border-hairline px-6 text-center md:h-[260px]">
               <p className="text-[13px] font-medium text-ink-primary">
                 {t.insights.noActiveItemsTitle}

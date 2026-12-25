@@ -1,7 +1,11 @@
 import { create, type StoreApi, type UseBoundStore } from 'zustand';
 import { DEFAULT_CURRENCY, type CurrencyCode } from '../engine/currency';
 import { todayISODate } from '../engine/dates';
-import { createEmptyFinanceData, parseFinansData } from '../engine/schema';
+import {
+  createEmptyFinanceData,
+  normalizeSnapshotNote,
+  parseFinansData,
+} from '../engine/schema';
 import { closeSelfDebtEarly, reopenSelfDebtItem } from '../engine/selfDebt';
 import type {
   Account,
@@ -125,7 +129,7 @@ export interface UpdateAccountInput {
 export interface BulkBalanceUpdateEntry {
   accountId: string;
   balance: number;
-  note?: string;
+  note?: string | null;
 }
 
 export interface UpdateSnapshotInput {
@@ -1362,7 +1366,15 @@ export function createFinansStore(
             ...(patch.date !== undefined ? { date: patch.date } : {}),
             ...(patch.balance !== undefined ? { balance: patch.balance } : {}),
           };
-          applyOptionalStringPatch(updated, 'note', patch.note);
+          if (patch.note !== undefined) {
+            const normalizedNote = normalizeSnapshotNote(patch.note);
+            if (normalizedNote !== undefined) {
+              updated.note = normalizedNote;
+            } else {
+              delete updated.note;
+            }
+            delete updated.notes;
+          }
 
           // Deduplicate if changing date collides with an existing (accountId, date) snapshot
           const nextSnapshots = current.snapshots.filter(

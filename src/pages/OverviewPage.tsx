@@ -18,6 +18,7 @@ import {
 } from '../engine/selfDebt';
 import { LIQUIDITY_TIERS, type MonthlyWealthPoint } from '../engine/types';
 import { computeMonthlyWealthSeries, computeWealthSummary } from '../engine/wealth';
+import { PrivacyChartPlaceholder } from '../components/PrivacyChartPlaceholder';
 import { PrivacyValue } from '../components/PrivacyValue';
 import { RangePills } from '../components/RangePills';
 import type { Language, TranslationDict } from '../i18n';
@@ -115,6 +116,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
   const insightsRange = useFinansStore((s) => s.insightsRange);
   const setInsightsRange = useFinansStore((s) => s.setInsightsRange);
   const setActiveTab = useFinansStore((s) => s.setActiveTab);
+  const privacyBlur = useFinansStore((s) => s.privacyBlur);
   const theme = useThemeStore((s) => s.theme);
   const chart = useMemo(() => getChartPalette(theme), [theme]);
 
@@ -210,7 +212,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             </PrivacyValue>
           </p>
           <p className="mt-1.5 text-[12px] text-ink-muted">
-            {t.overview.countsDownDaily} ·{' '}
+            {t.overview.monthlyBurn} ·{' '}
             <PrivacyValue className="font-medium whitespace-nowrap text-ink-primary">
               {formatCompactCurrency(debtTotals.monthlyBurn, currency, lang)}
               {t.common.perMonth}
@@ -237,7 +239,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
           />
         </div>
 
-        {snapshots.length === 0 || wealthSeries.length === 0 ? (
+        {privacyBlur ? (
+          <PrivacyChartPlaceholder className="mt-5 h-[240px] md:h-[280px]" />
+        ) : snapshots.length === 0 || wealthSeries.length === 0 ? (
           <div className="mt-5 flex h-[240px] flex-col items-center justify-center rounded-xl border border-dashed border-border-hairline px-6 text-center md:h-[280px]">
             <p className="text-[14px] font-medium text-ink-primary">
               {t.overview.noSnapshotsTitle}

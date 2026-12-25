@@ -3,8 +3,9 @@ import * as Dialog from '@radix-ui/react-dialog';
 import { Plus, X } from 'lucide-react';
 import { DEFAULT_CURRENCY, getCurrencySymbol } from '../engine/currency';
 import { isValidISODate, todayISODate } from '../engine/dates';
-import { LIQUIDITY_TIERS, type Account } from '../engine/types';
-import { computeWealthSummary } from '../engine/wealth';
+import { MAX_SNAPSHOT_NOTE_LENGTH } from '../engine/schema';
+import { LIQUIDITY_TIERS, type Account, type Snapshot } from '../engine/types';
+import { computeWealthSummary, getSnapshotNote } from '../engine/wealth';
 import {
   formatCurrency,
   formatShortDate,
@@ -40,6 +41,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
 
   const [snapshotDate, setSnapshotDate] = useState<string>(() => todayISODate());
   const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [isSaving, setIsSaving] = useState(false);
 
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
@@ -52,6 +54,18 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
     () => computeWealthSummary(accounts, snapshots, today),
     [accounts, snapshots, today],
   );
+
+  const snapshotsForDateMap = useMemo(() => {
+    const map = new Map<string, Snapshot>();
+    for (const snap of snapshots) {
+      if (snap.date === snapshotDate) {
+        map.set(snap.accountId, snap);
+      }
+    }
+    return map;
+  }, [snapshots, snapshotDate]);
+  const snapshotsForDateMapRef = useRef(snapshotsForDateMap);
+  snapshotsForDateMapRef.current = snapshotsForDateMap;
 
   // Ordered accounts grouped by liquidity tier (matching visual order)
   const orderedGroups = useMemo(() => {
@@ -88,17 +102,39 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
 
   useEffect(() => {
     if (!open) return;
+    const todayStr = todayISODate();
     const nextDrafts: Record<string, string> = {};
+    const nextNoteDrafts: Record<string, string> = {};
     for (const group of orderedGroups) {
       for (const view of group.views) {
         nextDrafts[view.account.id] = formatAmountInput(view.balance, lang);
+        const snapForToday = snapshots.find(
+          (s) => s.accountId === view.account.id && s.date === todayStr,
+        );
+        nextNoteDrafts[view.account.id] = snapForToday
+          ? (getSnapshotNote(snapForToday) ?? '')
+          : '';
       }
     }
     setDrafts(nextDrafts);
-    setSnapshotDate(todayISODate());
+    setNoteDrafts(nextNoteDrafts);
+    setSnapshotDate(todayStr);
     setIsSaving(false);
     prevLangRef.current = lang;
   }, [open]);
+
+  // Pre-populate notes when snapshotDate changes while drawer is open
+  // without wiping in-progress balance edits.
+  useEffect(() => {
+    if (!open) return;
+    const dateMap = snapshotsForDateMapRef.current;
+    const nextNoteDrafts: Record<string, string> = {};
+    for (const id of orderedAccountIds) {
+      const snap = dateMap.get(id);
+      nextNoteDrafts[id] = snap ? (getSnapshotNote(snap) ?? '') : '';
+    }
+    setNoteDrafts(nextNoteDrafts);
+  }, [open, snapshotDate]);
 
   // Reformat existing draft strings if user switches language while drawer is open
   useEffect(() => {
@@ -135,6 +171,21 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
       }
       return changed ? next : prev;
     });
+    setNoteDrafts((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      const dateMap = snapshotsForDateMapRef.current;
+      for (const group of orderedGroups) {
+        for (const view of group.views) {
+          if (!(view.account.id in next)) {
+            const snap = dateMap.get(view.account.id);
+            next[view.account.id] = snap ? (getSnapshotNote(snap) ?? '') : '';
+            changed = true;
+          }
+        }
+      }
+      return changed ? next : prev;
+    });
   }, [open, orderedGroups, orderedAccountIds.length, lang]);
 
   const { changedEntries, projectedTotal, projectedDelta, tierTotals } = useMemo(() => {
@@ -153,8 +204,24 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
         const effective = parsed !== null ? parsed : view.balance;
         total += effective;
         byTier[group.tier] += effective;
-        if (parsed !== null && parsed !== view.balance) {
-          entries.push({ accountId: view.account.id, balance: parsed });
+
+        const existingSnapForDate = snapshotsForDateMap.get(view.account.id);
+        const existingNote = existingSnapForDate
+          ? (getSnapshotNote(existingSnapForDate) ?? '')
+          : '';
+        const trimmedNote = (noteDrafts[view.account.id] ?? '')
+          .trim()
+          .slice(0, MAX_SNAPSHOT_NOTE_LENGTH);
+
+        const balanceChanged = parsed !== null && parsed !== view.balance;
+        const noteChanged = trimmedNote !== existingNote;
+
+        if (balanceChanged || noteChanged) {
+          entries.push({
+            accountId: view.account.id,
+            balance: effective,
+            note: trimmedNote || null,
+          });
         }
       }
     }
@@ -165,7 +232,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
       projectedDelta: total - summary.total,
       tierTotals: byTier,
     };
-  }, [drafts, orderedGroups, summary.total, lang]);
+  }, [drafts, noteDrafts, orderedGroups, snapshotsForDateMap, summary.total, lang]);
 
   const dateValid = isValidISODate(snapshotDate);
   const canSave = !isSaving && dateValid && changedEntries.length > 0;
@@ -303,62 +370,80 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                           return (
                             <div
                               key={view.account.id}
-                              className="flex flex-col gap-2 bg-surface px-3.5 py-3 sm:flex-row sm:items-center sm:justify-between"
+                              className="flex flex-col gap-2 bg-surface px-3.5 py-3"
                             >
-                              <div className="min-w-0">
-                                <label
-                                  htmlFor={`bulk-input-${view.account.id}`}
-                                  className="block truncate text-[13px] font-medium text-ink-primary"
-                                >
-                                  {view.account.name}
-                                </label>
-                                <p className="mt-0.5 text-[11px] text-ink-muted tabular-nums">
-                                  {t.bulkDrawer.prevMeta(
-                                    formatCurrency(view.balance, currency, lang),
-                                    formatShortDate(view.updatedAt, lang),
+                              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="min-w-0">
+                                  <label
+                                    htmlFor={`bulk-input-${view.account.id}`}
+                                    className="block truncate text-[13px] font-medium text-ink-primary"
+                                  >
+                                    {view.account.name}
+                                  </label>
+                                  <p className="mt-0.5 text-[11px] text-ink-muted tabular-nums">
+                                    {t.bulkDrawer.prevMeta(
+                                      formatCurrency(view.balance, currency, lang),
+                                      formatShortDate(view.updatedAt, lang),
+                                    )}
+                                  </p>
+                                </div>
+
+                                <div className="flex flex-col items-end gap-1 sm:shrink-0">
+                                  <div className="flex w-full items-center rounded-xl border border-border-hairline bg-elevated px-3 py-1.5 focus-within:border-ink-slate sm:w-[215px]">
+                                    <span className="mr-1.5 whitespace-nowrap text-[12px] font-medium text-ink-muted select-none">
+                                      {currencySymbol}
+                                    </span>
+                                    <input
+                                      ref={(el) => {
+                                        inputRefs.current[idx] = el;
+                                      }}
+                                      id={`bulk-input-${view.account.id}`}
+                                      type="text"
+                                      inputMode="decimal"
+                                      value={draftValue}
+                                      onFocus={(e) => e.currentTarget.select()}
+                                      onChange={(e) => {
+                                        const formatted = formatLiveAmountString(
+                                          e.target.value,
+                                          lang,
+                                        );
+                                        setDrafts((prev) => ({
+                                          ...prev,
+                                          [view.account.id]: formatted,
+                                        }));
+                                      }}
+                                      onKeyDown={(e) => handleInputKeyDown(e, idx)}
+                                      placeholder="0"
+                                      className="w-full bg-transparent text-right text-[14px] font-medium text-ink-primary tabular-nums outline-none"
+                                    />
+                                  </div>
+                                  {rowDelta !== 0 && (
+                                    <span
+                                      className={`text-[11px] font-medium whitespace-nowrap tabular-nums ${
+                                        rowDelta > 0 ? 'text-delta-up' : 'text-delta-down'
+                                      }`}
+                                    >
+                                      {formatSignedCurrency(rowDelta, currency, lang)}
+                                    </span>
                                   )}
-                                </p>
+                                </div>
                               </div>
 
-                              <div className="flex flex-col items-end gap-1 sm:shrink-0">
-                                <div className="flex w-full items-center rounded-xl border border-border-hairline bg-elevated px-3 py-1.5 focus-within:border-ink-slate sm:w-[215px]">
-                                  <span className="mr-1.5 whitespace-nowrap text-[12px] font-medium text-ink-muted select-none">
-                                    {currencySymbol}
-                                  </span>
-                                  <input
-                                    ref={(el) => {
-                                      inputRefs.current[idx] = el;
-                                    }}
-                                    id={`bulk-input-${view.account.id}`}
-                                    type="text"
-                                    inputMode="decimal"
-                                    value={draftValue}
-                                    onFocus={(e) => e.currentTarget.select()}
-                                    onChange={(e) => {
-                                      const formatted = formatLiveAmountString(
-                                        e.target.value,
-                                        lang,
-                                      );
-                                      setDrafts((prev) => ({
-                                        ...prev,
-                                        [view.account.id]: formatted,
-                                      }));
-                                    }}
-                                    onKeyDown={(e) => handleInputKeyDown(e, idx)}
-                                    placeholder="0"
-                                    className="w-full bg-transparent text-right text-[14px] font-medium text-ink-primary tabular-nums outline-none"
-                                  />
-                                </div>
-                                {rowDelta !== 0 && (
-                                  <span
-                                    className={`text-[11px] font-medium whitespace-nowrap tabular-nums ${
-                                      rowDelta > 0 ? 'text-delta-up' : 'text-delta-down'
-                                    }`}
-                                  >
-                                    {formatSignedCurrency(rowDelta, currency, lang)}
-                                  </span>
-                                )}
-                              </div>
+                              <input
+                                id={`bulk-note-${view.account.id}`}
+                                type="text"
+                                maxLength={MAX_SNAPSHOT_NOTE_LENGTH}
+                                aria-label={t.bulkDrawer.noteAria(view.account.name)}
+                                value={noteDrafts[view.account.id] ?? ''}
+                                onChange={(e) =>
+                                  setNoteDrafts((prev) => ({
+                                    ...prev,
+                                    [view.account.id]: e.target.value,
+                                  }))
+                                }
+                                placeholder={t.bulkDrawer.notePlaceholder}
+                                className="w-full rounded-lg border border-border-hairline bg-canvas/50 px-2.5 py-1.5 text-[12px] text-ink-primary placeholder:text-ink-muted/70 outline-none focus:border-ink-slate dark:bg-elevated/60"
+                              />
                             </div>
                           );
                         })}

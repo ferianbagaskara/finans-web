@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { FinansDataSchema, MAX_SNAPSHOT_NOTE_LENGTH } from './schema';
 import type { Account, Snapshot } from './types';
 import {
   computeMomPercent,
@@ -6,6 +7,7 @@ import {
   computeTierSummaries,
   computeWealthSummary,
   evaluateMaturity,
+  getSnapshotNote,
   upsertSnapshot,
 } from './wealth';
 
@@ -212,5 +214,108 @@ describe('wealth', () => {
     }
 
     expect(computeMonthlyWealthSeries([], [], '2026-12-22', 'ALL')).toEqual([]);
+  });
+
+  it('resolves latest-snapshot note only, supports notes map, omits empty notes, and validates 200-char bound', () => {
+    // Backward compatibility: snapshot without note/notes loads cleanly
+    const legacyParse = FinansDataSchema.safeParse({
+      schemaVersion: 1,
+      meta: { revision: 1, updatedAt: '2026-12-22T09:00:00.000Z' },
+      accounts: [{ id: 'fl-1', name: 'BCA', tier: 'full_liquid' }],
+      snapshots: [{ id: 's1', accountId: 'fl-1', date: '2026-11-30', balance: 1_000_000 }],
+      selfDebtItems: [],
+    });
+    expect(legacyParse.success).toBe(true);
+
+    // 200-char cap enforced in schema
+    const tooLongParse = FinansDataSchema.safeParse({
+      schemaVersion: 1,
+      meta: { revision: 1, updatedAt: '2026-12-22T09:00:00.000Z' },
+      accounts: [{ id: 'fl-1', name: 'BCA', tier: 'full_liquid' }],
+      snapshots: [
+        {
+          id: 's1',
+          accountId: 'fl-1',
+          date: '2026-11-30',
+          balance: 1_000_000,
+          notes: { 'fl-1': 'a'.repeat(MAX_SNAPSHOT_NOTE_LENGTH + 1) },
+        },
+      ],
+      selfDebtItems: [],
+    });
+    expect(tooLongParse.success).toBe(false);
+
+    // Resolves from snapshot.notes[accountId] as well as snapshot.note
+    const mapSnap: Snapshot = {
+      id: 's-map',
+      accountId: 'fl-1',
+      date: '2026-11-30',
+      balance: 10_000_000,
+      notes: { 'fl-1': '  Salary deposit  ' },
+    };
+    expect(getSnapshotNote(mapSnap)).toBe('Salary deposit');
+
+    const withOlderNote = computeTierSummaries(
+      ACCOUNTS,
+      [mapSnap],
+      '2026-12-22',
+    );
+    expect(
+      withOlderNote.byTier.full_liquid.accounts.find((a) => a.account.id === 'fl-1')?.note,
+    ).toBe('Salary deposit');
+
+    // Blank newest snapshot yields null (does NOT carry forward earlier month's note)
+    const blankNewest: Snapshot = {
+      id: 's-new',
+      accountId: 'fl-1',
+      date: '2026-12-22',
+      balance: 11_000_000,
+    };
+    const withBlankNewest = computeTierSummaries(
+      ACCOUNTS,
+      [mapSnap, blankNewest],
+      '2026-12-22',
+    );
+    expect(
+      withBlankNewest.byTier.full_liquid.accounts.find((a) => a.account.id === 'fl-1')?.note,
+    ).toBeNull();
+
+    // upsertSnapshot trims and omits empty notes; clearing deletes note & notes
+    const createdEmpty = upsertSnapshot([], {
+      accountId: 'fl-1',
+      date: '2026-12-22',
+      balance: 5_000_000,
+      note: '   ',
+    });
+    expect('note' in createdEmpty[0]!).toBe(false);
+
+    const createdWithNote = upsertSnapshot([], {
+      accountId: 'fl-1',
+      date: '2026-12-22',
+      balance: 5_000_000,
+      note: '  Paid insurance  ',
+    });
+    expect(createdWithNote[0]?.note).toBe('Paid insurance');
+
+    const cleared = upsertSnapshot(
+      [
+        {
+          id: 's-old',
+          accountId: 'fl-1',
+          date: '2026-12-22',
+          balance: 5_000_000,
+          note: 'Old note',
+          notes: { 'fl-1': 'Old map note' },
+        },
+      ],
+      {
+        accountId: 'fl-1',
+        date: '2026-12-22',
+        balance: 6_000_000,
+        note: '  ',
+      },
+    );
+    expect('note' in cleared[0]!).toBe(false);
+    expect('notes' in cleared[0]!).toBe(false);
   });
 });
