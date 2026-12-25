@@ -11,9 +11,163 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <title>FINANS</title>
+    <style>
+      #finans-boot-fallback {
+        box-sizing: border-box;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 32px 16px;
+        background: #f6f7f9;
+        color: #111111;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        opacity: 0;
+        pointer-events: none;
+        animation: finans-boot-reveal 0.2s ease 4s forwards;
+      }
+      #finans-boot-fallback.finans-boot-fallback--visible {
+        animation: none;
+        opacity: 1;
+        pointer-events: auto;
+      }
+      @keyframes finans-boot-reveal {
+        to {
+          opacity: 1;
+          pointer-events: auto;
+        }
+      }
+      .finans-boot-card {
+        width: 100%;
+        max-width: 520px;
+        background: #ffffff;
+        border: 1px solid #e6e8ec;
+        border-radius: 24px;
+        padding: 28px;
+      }
+      .finans-boot-title {
+        margin: 0;
+        font-size: 20px;
+        font-weight: 700;
+        line-height: 1.25;
+        letter-spacing: -0.02em;
+      }
+      .finans-boot-desc {
+        margin: 8px 0 0;
+        font-size: 14px;
+        line-height: 1.5;
+        color: #6b7280;
+      }
+      .finans-boot-actions {
+        margin-top: 20px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      .finans-boot-btn-primary,
+      .finans-boot-btn-secondary {
+        flex: 1 1 180px;
+        min-height: 42px;
+        padding: 10px 16px;
+        border-radius: 9999px;
+        font-size: 13px;
+        line-height: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        text-decoration: none;
+        cursor: pointer;
+        box-sizing: border-box;
+      }
+      .finans-boot-btn-primary {
+        background: #f5b82e;
+        color: #111111;
+        font-weight: 600;
+        border: 1px solid transparent;
+      }
+      .finans-boot-btn-primary:hover {
+        background: #e5a91e;
+      }
+      .finans-boot-btn-secondary {
+        background: #ffffff;
+        color: #111111;
+        font-weight: 500;
+        border: 1px solid #e6e8ec;
+      }
+      .finans-boot-btn-secondary:hover {
+        background: #f6f7f9;
+      }
+      .finans-boot-btn-secondary[hidden] {
+        display: none;
+      }
+      .finans-boot-note {
+        margin: 14px 0 0;
+        font-size: 12px;
+        line-height: 1.5;
+        color: #6b7280;
+        text-align: center;
+      }
+      html.dark #finans-boot-fallback {
+        background: #0f1115;
+        color: #f3f4f6;
+      }
+      html.dark .finans-boot-card {
+        background: #171a21;
+        border-color: #2a303c;
+      }
+      html.dark .finans-boot-desc,
+      html.dark .finans-boot-note {
+        color: #9ca3af;
+      }
+      html.dark .finans-boot-btn-secondary {
+        background: #171a21;
+        color: #f3f4f6;
+        border-color: #2a303c;
+      }
+      html.dark .finans-boot-btn-secondary:hover {
+        background: #1e222b;
+      }
+    </style>
+    <noscript>
+      <style>
+        #finans-boot-fallback {
+          animation: none;
+          opacity: 1;
+          pointer-events: auto;
+        }
+      </style>
+    </noscript>
   </head>
   <body class="bg-canvas text-ink-primary antialiased">
-    <div id="root"></div>
+    <div id="root">
+      <div id="finans-boot-fallback" role="status" aria-live="polite">
+        <section class="finans-boot-card" aria-labelledby="finans-boot-title">
+          <h1 id="finans-boot-title" class="finans-boot-title">
+            FINANS didn&rsquo;t finish loading
+          </h1>
+          <p class="finans-boot-desc">
+            This can happen after an update or when an app file is unavailable. Your local
+            finance-data.json file and browser working copies are safe.
+          </p>
+          <div class="finans-boot-actions">
+            <a class="finans-boot-btn-primary" href="./">Reload FINANS</a>
+            <button
+              id="finans-boot-refresh-cache"
+              class="finans-boot-btn-secondary"
+              type="button"
+              hidden
+            >
+              Refresh app cache
+            </button>
+          </div>
+          <p class="finans-boot-note">
+            Refreshing cached app files keeps your local files, saved edits, and other apps
+            on this domain untouched.
+          </p>
+        </section>
+      </div>
+    </div>
+    <script defer src="%BASE_URL%boot-fallback.js"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

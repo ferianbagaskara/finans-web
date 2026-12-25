@@ -1,4 +1,9 @@
 export const PRELOAD_RELOAD_STORAGE_KEY = 'finans-preload-reload';
+export const FINANS_BASE_PATH = '/finans-web/';
+export const FINANS_STORAGE_KEY_PREFIXES = ['finans-', 'finans:'] as const;
+export const IDB_DATABASE_NAME = 'finans-local-db';
+
+const IDB_DELETE_TIMEOUT_MS = 1_500;
 
 export interface PreloadErrorEventTarget {
   addEventListener: (type: string, listener: EventListener) => void;
@@ -13,8 +18,58 @@ export interface PreloadReloadStorageLike {
   setItem: (key: string, value: string) => void;
 }
 
-const IDB_DATABASE_NAME = 'finans-local-db';
-const IDB_DELETE_TIMEOUT_MS = 1_500;
+export interface PreloadErrorRecoveryOptions {
+  target?: PreloadErrorEventTarget | null;
+  storage?: PreloadReloadStorageLike | null;
+  buildId?: string;
+  canSafelyReload?: () => boolean;
+}
+
+export interface ScopedStorageLike {
+  readonly length: number;
+  key: (index: number) => string | null;
+  removeItem: (key: string) => void;
+}
+
+export interface ServiceWorkerRegistrationLike {
+  readonly scope: string;
+  unregister: () => Promise<boolean>;
+}
+
+export interface ServiceWorkerContainerLike {
+  getRegistrations: () => Promise<readonly ServiceWorkerRegistrationLike[]>;
+}
+
+export interface CacheStorageLike {
+  keys: () => Promise<string[]>;
+  delete: (cacheName: string) => Promise<boolean>;
+}
+
+export interface RecoveryDeps {
+  origin?: string;
+  basePath?: string;
+  serviceWorker?: ServiceWorkerContainerLike | null;
+  caches?: CacheStorageLike | null;
+  sessionStorage?: ScopedStorageLike | null;
+  localStorage?: ScopedStorageLike | null;
+  deleteIndexedDb?: () => Promise<void>;
+  reload?: () => void;
+}
+
+function normalizeBasePath(basePath: string = FINANS_BASE_PATH): string {
+  const withLeading = basePath.startsWith('/') ? basePath : `/${basePath}`;
+  return withLeading.endsWith('/') ? withLeading : `${withLeading}/`;
+}
+
+function resolveDefaultBuildId(): string {
+  try {
+    return typeof __FINANS_BUILD_ID__ === 'string' && __FINANS_BUILD_ID__.length > 0
+      ? __FINANS_BUILD_ID__
+      : 'dev';
+  } catch {
+    return 'dev';
+  }
+}
 
 function getDefaultSessionStorage(): PreloadReloadStorageLike | null {
   if (typeof window === 'undefined') return null;
@@ -25,64 +80,174 @@ function getDefaultSessionStorage(): PreloadReloadStorageLike | null {
   }
 }
 
-/**
- * Registers a guarded one-time reload handler for Vite dynamic chunk preload failures
- * (`vite:preloadError`), preventing blank screens after new deployments while ensuring
- * `sessionStorage` guards against infinite reload loops.
- */
-export function registerPreloadErrorRecovery(
-  target?: PreloadErrorEventTarget | null,
-  storage?: PreloadReloadStorageLike | null,
-): () => void {
-  const eventTarget =
-    target !== undefined
-      ? target
-      : typeof window !== 'undefined'
-        ? (window as unknown as PreloadErrorEventTarget)
-        : null;
+function getDefaultScopedStorage(kind: 'localStorage' | 'sessionStorage'): ScopedStorageLike | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window[kind];
+  } catch {
+    return null;
+  }
+}
 
-  if (!eventTarget) {
-    return () => {};
+/**
+ * Matches only keys owned by FINANS (`finans-*` or `finans:*`).
+ * Sibling apps on the same GitHub Pages origin (e.g. Gimme) are never touched.
+ */
+export function isFinansStorageKey(key: string): boolean {
+  return FINANS_STORAGE_KEY_PREFIXES.some((prefix) => key.startsWith(prefix));
+}
+
+/**
+ * Matches only Cache Storage entries owned by FINANS (`finans-*`, `/finans-web/`,
+ * or `finans-web`). Sibling app caches on the same origin are preserved.
+ */
+export function isFinansCacheName(
+  cacheName: string,
+  basePath: string = FINANS_BASE_PATH,
+): boolean {
+  const normalizedBase = normalizeBasePath(basePath);
+  const baseSegment = normalizedBase.replace(/^\/|\/$/g, '');
+  return (
+    cacheName.startsWith('finans-') ||
+    cacheName.includes(normalizedBase) ||
+    (baseSegment.length > 0 && cacheName.includes(baseSegment))
+  );
+}
+
+/**
+ * Matches only Service Worker registrations scoped to FINANS's subpath on the same origin.
+ */
+export function isFinansServiceWorkerScope(
+  scope: string,
+  origin?: string,
+  basePath: string = FINANS_BASE_PATH,
+): boolean {
+  const normalizedBase = normalizeBasePath(basePath);
+  const normalizedNoSlash = normalizedBase.replace(/\/$/, '');
+  const resolvedOrigin =
+    origin ?? (typeof window !== 'undefined' ? window.location?.origin : undefined);
+
+  try {
+    const parsed = new URL(scope, resolvedOrigin || 'http://localhost');
+    if (resolvedOrigin && parsed.origin !== resolvedOrigin) {
+      return false;
+    }
+    return (
+      parsed.pathname === normalizedNoSlash ||
+      parsed.pathname.startsWith(normalizedBase)
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Removes only FINANS-owned keys from a Storage object without calling `.clear()`.
+ */
+export function clearFinansStorageKeys(
+  storage: ScopedStorageLike | null | undefined,
+): string[] {
+  if (!storage) {
+    return [];
   }
 
-  const resolveStorage = () =>
-    storage !== undefined ? storage : getDefaultSessionStorage();
-
-  const handler: EventListener = (event) => {
-    const store = resolveStorage();
-    if (!store) {
-      return;
+  const keysToRemove: string[] = [];
+  try {
+    const total = storage.length;
+    for (let i = 0; i < total; i += 1) {
+      const key = storage.key(i);
+      if (key !== null && isFinansStorageKey(key)) {
+        keysToRemove.push(key);
+      }
     }
+  } catch {
+    return [];
+  }
 
-    let alreadyReloaded = false;
+  const removed: string[] = [];
+  for (const key of keysToRemove) {
     try {
-      alreadyReloaded = store.getItem(PRELOAD_RELOAD_STORAGE_KEY) === '1';
+      storage.removeItem(key);
+      removed.push(key);
     } catch {
-      // Do not reload when sessionStorage is blocked to prevent infinite loops.
-      return;
+      // Continue removing remaining FINANS keys.
     }
+  }
+  return removed;
+}
 
-    if (alreadyReloaded) {
-      return;
-    }
+/**
+ * Unregisters only Service Workers whose scope belongs to FINANS.
+ */
+export async function unregisterFinansServiceWorkers(
+  sw?: ServiceWorkerContainerLike | null,
+  origin?: string,
+  basePath: string = FINANS_BASE_PATH,
+): Promise<string[]> {
+  const container =
+    sw !== undefined
+      ? sw
+      : typeof navigator !== 'undefined' &&
+          typeof navigator.serviceWorker?.getRegistrations === 'function'
+        ? navigator.serviceWorker
+        : null;
 
-    try {
-      store.setItem(PRELOAD_RELOAD_STORAGE_KEY, '1');
-    } catch {
-      // Do not reload if the guard flag cannot be persisted.
-      return;
-    }
+  if (!container) {
+    return [];
+  }
 
-    if (typeof event.preventDefault === 'function') {
-      event.preventDefault();
-    }
-    eventTarget.location?.reload();
-  };
+  const unregistered: string[] = [];
+  try {
+    const registrations = await container.getRegistrations();
+    const targets = registrations.filter((reg) =>
+      isFinansServiceWorkerScope(reg.scope, origin, basePath),
+    );
+    const results = await Promise.allSettled(targets.map((reg) => reg.unregister()));
+    results.forEach((result, idx) => {
+      if (result.status === 'fulfilled' && result.value && targets[idx]) {
+        unregistered.push(targets[idx]!.scope);
+      }
+    });
+  } catch {
+    // Ignore service worker API failures and continue recovery.
+  }
+  return unregistered;
+}
 
-  eventTarget.addEventListener('vite:preloadError', handler);
-  return () => {
-    eventTarget.removeEventListener('vite:preloadError', handler);
-  };
+/**
+ * Deletes only Cache Storage buckets belonging to FINANS.
+ */
+export async function deleteFinansCaches(
+  cacheStorage?: CacheStorageLike | null,
+  basePath: string = FINANS_BASE_PATH,
+): Promise<string[]> {
+  const cachesApi =
+    cacheStorage !== undefined
+      ? cacheStorage
+      : typeof window !== 'undefined' &&
+          'caches' in window &&
+          typeof window.caches?.keys === 'function'
+        ? window.caches
+        : null;
+
+  if (!cachesApi) {
+    return [];
+  }
+
+  const deleted: string[] = [];
+  try {
+    const keys = await cachesApi.keys();
+    const targets = keys.filter((key) => isFinansCacheName(key, basePath));
+    const results = await Promise.allSettled(targets.map((key) => cachesApi.delete(key)));
+    results.forEach((result, idx) => {
+      if (result.status === 'fulfilled' && result.value && targets[idx]) {
+        deleted.push(targets[idx]!);
+      }
+    });
+  } catch {
+    // Ignore cache API failures and continue recovery.
+  }
+  return deleted;
 }
 
 function deleteFinansIndexedDb(): Promise<void> {
@@ -117,45 +282,128 @@ function deleteFinansIndexedDb(): Promise<void> {
 }
 
 /**
- * Unregisters all Service Workers, clears Cache Storage, `localStorage`,
- * `sessionStorage`, and the FINANS IndexedDB database, then reloads the page.
- * Never affects any `finance-data.json` file saved on disk.
+ * Normal application-cache recovery: unregisters FINANS's scoped Service Worker,
+ * deletes FINANS's Cache Storage buckets, and clears FINANS sessionStorage keys.
+ * Preserves localStorage preferences, IndexedDB working copies, file handles,
+ * incompatible preserved data, disk JSON files, and sibling apps on the same origin.
  */
-export async function resetBrowserCacheAndReload(): Promise<void> {
-  if (typeof navigator !== 'undefined' && navigator.serviceWorker?.getRegistrations) {
-    try {
-      const registrations = await navigator.serviceWorker.getRegistrations();
-      await Promise.allSettled(registrations.map((reg) => reg.unregister()));
-    } catch {
-      // Continue clearing remaining browser state.
-    }
-  }
+export async function recoverAppCache(deps: RecoveryDeps = {}): Promise<void> {
+  const basePath = deps.basePath ?? FINANS_BASE_PATH;
+  await unregisterFinansServiceWorkers(deps.serviceWorker, deps.origin, basePath);
+  await deleteFinansCaches(deps.caches, basePath);
+  const sessionStore =
+    deps.sessionStorage !== undefined
+      ? deps.sessionStorage
+      : getDefaultScopedStorage('sessionStorage');
+  clearFinansStorageKeys(sessionStore);
+}
 
-  if (typeof window !== 'undefined' && 'caches' in window && window.caches?.keys) {
-    try {
-      const keys = await window.caches.keys();
-      await Promise.allSettled(keys.map((key) => window.caches.delete(key)));
-    } catch {
-      // Continue clearing remaining browser state.
-    }
-  }
-
-  if (typeof window !== 'undefined') {
-    try {
-      window.localStorage.clear();
-    } catch {
-      // Ignore storage access errors.
-    }
-    try {
-      window.sessionStorage.clear();
-    } catch {
-      // Ignore storage access errors.
-    }
-  }
-
-  await deleteFinansIndexedDb();
-
-  if (typeof window !== 'undefined') {
+/**
+ * Performs FINANS-scoped application-cache recovery and reloads the page.
+ */
+export async function recoverAppCacheAndReload(deps: RecoveryDeps = {}): Promise<void> {
+  await recoverAppCache(deps);
+  if (deps.reload) {
+    deps.reload();
+  } else if (typeof window !== 'undefined') {
     window.location.reload();
   }
+}
+
+/**
+ * Explicit destructive FINANS browser-data reset: runs scoped cache recovery,
+ * removes only FINANS `localStorage` keys, and deletes `finans-local-db` IndexedDB.
+ * Never affects disk `finance-data.json` files or sibling apps sharing this origin.
+ */
+export async function resetFinansBrowserData(deps: RecoveryDeps = {}): Promise<void> {
+  await recoverAppCache(deps);
+  const localStore =
+    deps.localStorage !== undefined
+      ? deps.localStorage
+      : getDefaultScopedStorage('localStorage');
+  clearFinansStorageKeys(localStore);
+  if (deps.deleteIndexedDb) {
+    await deps.deleteIndexedDb();
+  } else {
+    await deleteFinansIndexedDb();
+  }
+}
+
+/**
+ * Performs explicit FINANS browser-data reset and reloads the page.
+ */
+export async function resetFinansBrowserDataAndReload(
+  deps: RecoveryDeps = {},
+): Promise<void> {
+  await resetFinansBrowserData(deps);
+  if (deps.reload) {
+    deps.reload();
+  } else if (typeof window !== 'undefined') {
+    window.location.reload();
+  }
+}
+
+/**
+ * Registers a guarded reload handler for Vite dynamic chunk preload failures
+ * (`vite:preloadError`). Retries at most once per build ID per session, refuses
+ * to reload when `sessionStorage` is blocked, and refuses to reload when pending
+ * changes are not safely recoverable.
+ */
+export function registerPreloadErrorRecovery(
+  options: PreloadErrorRecoveryOptions = {},
+): () => void {
+  const eventTarget =
+    options.target !== undefined
+      ? options.target
+      : typeof window !== 'undefined'
+        ? (window as unknown as PreloadErrorEventTarget)
+        : null;
+
+  if (!eventTarget) {
+    return () => {};
+  }
+
+  const resolveStorage = () =>
+    options.storage !== undefined ? options.storage : getDefaultSessionStorage();
+  const buildId = options.buildId ?? resolveDefaultBuildId();
+
+  const handler: EventListener = (event) => {
+    if (options.canSafelyReload && !options.canSafelyReload()) {
+      return;
+    }
+
+    const store = resolveStorage();
+    if (!store) {
+      return;
+    }
+
+    let lastReloadedBuildId: string | null = null;
+    try {
+      lastReloadedBuildId = store.getItem(PRELOAD_RELOAD_STORAGE_KEY);
+    } catch {
+      // Do not reload when sessionStorage is blocked to prevent infinite loops.
+      return;
+    }
+
+    if (lastReloadedBuildId === buildId) {
+      return;
+    }
+
+    try {
+      store.setItem(PRELOAD_RELOAD_STORAGE_KEY, buildId);
+    } catch {
+      // Do not reload if the guard flag cannot be persisted.
+      return;
+    }
+
+    if (typeof event.preventDefault === 'function') {
+      event.preventDefault();
+    }
+    eventTarget.location?.reload();
+  };
+
+  eventTarget.addEventListener('vite:preloadError', handler);
+  return () => {
+    eventTarget.removeEventListener('vite:preloadError', handler);
+  };
 }

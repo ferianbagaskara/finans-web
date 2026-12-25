@@ -1,7 +1,10 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { AlertCircle, RotateCcw, Trash2 } from 'lucide-react';
+import { AlertCircle, RefreshCw, RotateCcw, Trash2 } from 'lucide-react';
 import { en, getTranslations, readStoredLanguage } from '../i18n';
-import { resetBrowserCacheAndReload } from '../lib/recovery';
+import {
+  recoverAppCacheAndReload,
+  resetFinansBrowserDataAndReload,
+} from '../lib/recovery';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -10,7 +13,9 @@ interface ErrorBoundaryProps {
 interface ErrorBoundaryState {
   hasError: boolean;
   errorMessage: string;
-  isResetting: boolean;
+  isRefreshingCache: boolean;
+  isResettingData: boolean;
+  confirmResetArmed: boolean;
 }
 
 function resolveErrorCopy() {
@@ -26,7 +31,9 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   state: ErrorBoundaryState = {
     hasError: false,
     errorMessage: '',
-    isResetting: false,
+    isRefreshingCache: false,
+    isResettingData: false,
+    confirmResetArmed: false,
   };
 
   static getDerivedStateFromError(error: Error): Partial<ErrorBoundaryState> {
@@ -46,12 +53,25 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     }
   };
 
-  private handleResetCache = async () => {
-    this.setState({ isResetting: true });
+  private handleRefreshCache = async () => {
+    this.setState({ isRefreshingCache: true });
     try {
-      await resetBrowserCacheAndReload();
+      await recoverAppCacheAndReload();
     } finally {
-      this.setState({ isResetting: false });
+      this.setState({ isRefreshingCache: false });
+    }
+  };
+
+  private handleResetBrowserData = async () => {
+    if (!this.state.confirmResetArmed) {
+      this.setState({ confirmResetArmed: true });
+      return;
+    }
+    this.setState({ isResettingData: true });
+    try {
+      await resetFinansBrowserDataAndReload();
+    } finally {
+      this.setState({ isResettingData: false, confirmResetArmed: false });
     }
   };
 
@@ -61,6 +81,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     }
 
     const copy = resolveErrorCopy();
+    const isBusy = this.state.isRefreshingCache || this.state.isResettingData;
 
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-canvas px-4 py-12 text-ink-primary">
@@ -100,7 +121,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
           <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
             <button
               type="button"
-              disabled={this.state.isResetting}
+              disabled={isBusy}
               onClick={this.handleReload}
               className="inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-cta-marigold px-4 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-[#E5A91E] disabled:cursor-not-allowed disabled:opacity-60"
             >
@@ -109,18 +130,48 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             </button>
             <button
               type="button"
-              disabled={this.state.isResetting}
-              onClick={() => void this.handleResetCache()}
+              disabled={isBusy}
+              onClick={() => void this.handleRefreshCache()}
               className="inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-full border border-border-hairline bg-surface px-4 py-2 text-[13px] font-medium text-ink-primary transition-colors hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-elevated"
             >
-              <Trash2 className="h-4 w-4" aria-hidden="true" />
-              <span>{this.state.isResetting ? copy.resettingCache : copy.resetCache}</span>
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <span>
+                {this.state.isRefreshingCache ? copy.refreshingCache : copy.refreshCache}
+              </span>
             </button>
           </div>
 
           <p className="mt-4 text-center text-[12px] leading-relaxed text-ink-muted">
-            {copy.resetCacheNote}
+            {copy.refreshCacheNote}
           </p>
+
+          <details className="mt-5 rounded-xl border border-border-hairline bg-canvas/50 px-3.5 py-2.5 text-[12px] text-ink-muted dark:bg-elevated/50">
+            <summary className="cursor-pointer font-medium text-ink-primary select-none">
+              {copy.advancedResetSummary}
+            </summary>
+            <p className="mt-2 leading-relaxed text-ink-muted">
+              {copy.resetBrowserDataWarning}
+            </p>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => void this.handleResetBrowserData()}
+              className={`mt-3 inline-flex min-h-[38px] w-full cursor-pointer items-center justify-center gap-2 rounded-full border px-4 py-2 text-[12px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                this.state.confirmResetArmed
+                  ? 'border-delta-down bg-delta-down text-white hover:opacity-90 dark:text-ink-on-bright'
+                  : 'border-border-hairline bg-surface text-delta-down hover:bg-canvas dark:hover:bg-elevated'
+              }`}
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>
+                {this.state.isResettingData
+                  ? copy.resettingBrowserData
+                  : this.state.confirmResetArmed
+                    ? copy.confirmResetBrowserData
+                    : copy.resetBrowserData}
+              </span>
+            </button>
+          </details>
         </section>
       </div>
     );

@@ -31,6 +31,13 @@ export const ConnectionGate: React.FC = () => {
   const recentFile = useFinansStore((s) => s.recentFile);
   const bootNotice = useFinansStore((s) => s.bootNotice);
   const dismissBootNotice = useFinansStore((s) => s.dismissBootNotice);
+  const preservedIncompatibleData = useFinansStore((s) => s.preservedIncompatibleData);
+  const exportPreservedIncompatibleData = useFinansStore(
+    (s) => s.exportPreservedIncompatibleData,
+  );
+  const discardPreservedIncompatibleData = useFinansStore(
+    (s) => s.discardPreservedIncompatibleData,
+  );
 
   const continueWithRecentFile = useFinansStore((s) => s.continueWithRecentFile);
   const openLocalFile = useFinansStore((s) => s.openLocalFile);
@@ -207,8 +214,8 @@ export const ConnectionGate: React.FC = () => {
             </p>
           </div>
 
-          {/* Non-fatal Corrupted Cache Notice */}
-          {bootNotice && (
+          {/* Non-fatal Corrupted / Preserved Data Notice */}
+          {(bootNotice || preservedIncompatibleData) && (
             <div
               role="status"
               className="mt-5 flex items-start gap-2.5 rounded-xl border border-border-hairline bg-canvas/70 px-3.5 py-3 text-[13px] text-ink-primary dark:bg-elevated/70"
@@ -217,15 +224,43 @@ export const ConnectionGate: React.FC = () => {
                 className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400"
                 aria-hidden="true"
               />
-              <p className="min-w-0 flex-1">{bootNotice}</p>
-              <button
-                type="button"
-                onClick={dismissBootNotice}
-                aria-label={t.common.dismissNotice}
-                className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-muted hover:bg-surface hover:text-ink-primary"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
+              <div className="min-w-0 flex-1">
+                <p>{bootNotice ?? t.gate.corruptedCacheNotice}</p>
+                {preservedIncompatibleData && (
+                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        try {
+                          exportPreservedIncompatibleData();
+                        } catch (err) {
+                          setErrorMessage(formatFinansFileError(err, lang));
+                        }
+                      }}
+                      className="inline-flex min-h-[32px] cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-surface px-3 py-1 text-[12px] font-medium text-ink-primary transition-colors hover:bg-canvas dark:hover:bg-elevated"
+                    >
+                      {t.gate.exportPreservedData}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void discardPreservedIncompatibleData()}
+                      className="inline-flex min-h-[32px] cursor-pointer items-center justify-center rounded-full px-3 py-1 text-[12px] font-medium text-ink-muted transition-colors hover:bg-surface hover:text-ink-primary dark:hover:bg-elevated"
+                    >
+                      {t.gate.discardPreservedData}
+                    </button>
+                  </div>
+                )}
+              </div>
+              {!preservedIncompatibleData && (
+                <button
+                  type="button"
+                  onClick={dismissBootNotice}
+                  aria-label={t.common.dismissNotice}
+                  className="inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-muted hover:bg-surface hover:text-ink-primary"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+              )}
             </div>
           )}
 

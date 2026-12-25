@@ -1,10 +1,10 @@
 # FINANS — Build Progress
 
 **Repository:** `ferianbagaskara/finans-web` (`https://ferianbagaskara.github.io/finans-web/`)
-**Current Phase:** Phase 11 — Deployment Blank-Screen Hardening (Complete)
+**Current Phase:** Phase 12 — Scoped Deployment & Startup Recovery Hardening (Complete)
 **Stack:** Archetype 1 (React 19 + TS + Vite 6 + Tailwind v4 + Zustand + Recharts v3 + Radix Dialog + Zod + idb-keyval + Vitest)
 **License:** MIT (commercial-safe permissive deps only)
-**Last Updated:** 2026-12-24
+**Last Updated:** 2026-12-25
 
 ## Milestones
 - [x] **Phase 1: Scaffold & Pure Math Engine**
@@ -64,14 +64,14 @@
   - [x] Added currency selectors in `ConnectionGate` & `DataExportsModal`, width/font polish across KPIs & 7-col table, and synced `README.md` & `docs/PRD.md`
 - [x] **Phase 10: File Status Pill, Gear Settings & Quick Save**
   - [x] Added `FileStatusPill.tsx`, `SettingsPopover.tsx`, `quickSave()`, global `Ctrl+S`/`Cmd+S` shortcut, unit tests, and `README.md` sync
-- [x] **Phase 11: Deployment Blank-Screen Hardening**
-  - [x] Configured Workbox `cleanupOutdatedCaches`, `skipWaiting`, `clientsClaim`, and `/finans-web/index.html` `navigateFallback` + allowlist in `vite.config.ts`
-  - [x] Added `src/lib/recovery.ts` (loop-guarded `vite:preloadError` reload + full browser cache/SW/IDB reset) and `src/components/ErrorBoundary.tsx` wired in `src/main.tsx`
-  - [x] Hardened boot hydration in `theme.ts`, `i18n/index.ts`, `kv.ts`, `fallback.ts`, `fileSystem.ts`, and `useFinansStore.ts` with `bootNotice` banner in `ConnectionGate.tsx`
-  - [x] Added `src/storage/bootHydration.test.ts` (7 tests) covering corrupted storage, legacy `meta.currency` default, and preload error recovery
+- [x] **Phase 11: Deployment Blank-Screen Hardening** — Workbox `cleanupOutdatedCaches`/`skipWaiting`/`clientsClaim` + scoped `NavigationRoute`, `recovery.ts`, `ErrorBoundary.tsx`, defensive hydration, `bootNotice`.
+- [x] **Phase 12: Scoped Deployment & Startup Recovery Hardening**
+  - [x] Scoped Workbox `cacheId: 'finans-web'` & `__FINANS_BUILD_ID__` (`vite.config.ts`, `src/vite-env.d.ts`); replaced origin-wide clears with FINANS-only matchers/cleanup (`src/lib/recovery.ts`) isolating sibling apps (e.g. Gimme)
+  - [x] Separated `recoverAppCache()` (SW/caches/sessionStorage only) from 2-step `resetFinansBrowserData()` in `ErrorBoundary.tsx`; gated `vite:preloadError` reload by `buildId` + `canSafelyReloadForDeployment()` (`src/storage/kv.ts`, `src/store/useFinansStore.ts`)
+  - [x] Preserved incompatible IndexedDB records (`finans:preserved-incompatible-copy:v1`) with Export/Discard UI (`fallback.ts`, `ConnectionGate.tsx`), retained valid handles on permission loss (`fileSystem.ts`), surfaced dirty fallback edits, and added static HTML + `public/boot-fallback.js` fallback
 
 ## Verification Snapshot
 - `npm run typecheck`: pass (`tsc --noEmit`, 0 errors)
-- `npm test`: pass (16 test files, 101 tests passed)
-- `npm run build`: pass (`vite build`, 58 PWA precache entries, 1363.43 KiB, entry `index.js` `110.56 kB` / `31.78 kB` gzip)
-- `npm run preview` probe: 200 OK on `/finans-web/`, `/finans-web/sw.js`, `/finans-web/manifest.webmanifest`, `/finans-web/registerSW.js`
+- `npm test`: pass (16 test files, 107 tests passed)
+- `npm run build`: pass (`vite build`, 60 PWA precache entries, 1380.12 KiB, entry `index-B-G8nSDR.js` `118.63 kB` / `33.70 kB` gzip)
+- Persistent-profile checks: Webview in-place upgrade (`v1.1.2` → hardened build) & 5-step Chrome CDP check passed (cache transition, Gimme isolation, missing entry JS fallback + Refresh app cache, CSS-only fallback, incompatible IDB preservation)

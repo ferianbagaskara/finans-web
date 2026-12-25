@@ -30,12 +30,16 @@ import {
 } from '../storage/csvExport';
 import {
   clearFallbackWorkingCopy,
+  clearPreservedIncompatibleCopy,
   exportFinansJsonFallback,
+  exportPreservedIncompatibleCopy,
   importFinansJsonFile,
   importFinansJsonText,
   loadFallbackWorkingCopy,
+  loadPreservedIncompatibleCopy,
   markFallbackDirty,
   markFallbackExported,
+  type PreservedIncompatibleCopy,
 } from '../storage/fallback';
 import {
   clearPersistedFileHandle,
@@ -55,7 +59,11 @@ import {
   type FileHandleLike,
   type FilePickerHost,
 } from '../storage/fileSystem';
-import { getDefaultKvStore, type KeyValueStore } from '../storage/kv';
+import {
+  getDefaultKvStore,
+  isPersistentKvAvailable,
+  type KeyValueStore,
+} from '../storage/kv';
 import { getTranslations } from '../i18n';
 import { useLanguageStore } from './useLanguageStore';
 
@@ -168,6 +176,7 @@ export interface FinansStoreState {
   fileName: string;
   lastSyncedMeta: MetaSnapshot | null;
   isDirty: boolean;
+  hasUnpersistedEdits: boolean;
   isSaving: boolean;
   isHydrated: boolean;
 
@@ -175,6 +184,7 @@ export interface FinansStoreState {
   conflict: ConflictState | null;
   newerDiskFile: NewerDiskBannerState | null;
   bootNotice: string | null;
+  preservedIncompatibleData: PreservedIncompatibleCopy | null;
 
   // UI session state (never bumps meta.revision or marks isDirty)
   activeTab: FinansTab;
@@ -191,6 +201,12 @@ export interface FinansStoreState {
   dismissToast: (toastId: string) => void;
   clearToasts: () => void;
   dismissBootNotice: () => void;
+  exportPreservedIncompatibleData: () => {
+    blob: Blob;
+    filename: string;
+    content: string;
+  } | null;
+  discardPreservedIncompatibleData: () => Promise<void>;
 
   // Storage & conflict actions
   hydrateStorage: () => Promise<void>;
@@ -268,6 +284,26 @@ function applyOptionalStringPatch(
   }
 }
 
+/**
+ * Determines whether an automatic deployment reload (`vite:preloadError`) is safe
+ * without losing unpersisted edits or interrupting an active write/conflict state.
+ */
+export function canSafelyReloadForDeployment(
+  state: Pick<
+    FinansStoreState,
+    'isSaving' | 'isDirty' | 'hasUnpersistedEdits' | 'conflict'
+  >,
+  persistentKv: boolean = isPersistentKvAvailable(),
+): boolean {
+  if (state.isSaving || state.hasUnpersistedEdits || state.conflict !== null) {
+    return false;
+  }
+  if (state.isDirty && !persistentKv) {
+    return false;
+  }
+  return true;
+}
+
 export function createFinansStore(
   deps: FinansStoreDeps = {},
 ): UseBoundStore<StoreApi<FinansStoreState>> {
@@ -324,6 +360,7 @@ export function createFinansStore(
               data: writeResult.data,
               lastSyncedMeta: toMetaSnapshot(writeResult.data),
               isDirty: false,
+              hasUnpersistedEdits: false,
               isSaving: false,
               conflict: null,
               newerDiskFile: null,
@@ -333,9 +370,22 @@ export function createFinansStore(
           } catch (err) {
             set({ isSaving: false });
             if (err instanceof SyncConflictError) {
+              let persisted = false;
+              try {
+                await markFallbackDirty(stampedData, {
+                  fileName: state.fileName,
+                  lastExportedMeta: state.lastSyncedMeta,
+                  nowIso: resolveNowIso(),
+                  kv: resolveKv(),
+                });
+                persisted = deps.kv ? true : isPersistentKvAvailable();
+              } catch {
+                persisted = false;
+              }
               set({
                 data: stampedData,
                 isDirty: true,
+                hasUnpersistedEdits: !persisted,
                 conflict: {
                   reason: err.reason,
                   expectedMeta: err.expectedMeta,
@@ -345,12 +395,6 @@ export function createFinansStore(
                 },
                 newerDiskFile: null,
               });
-              await markFallbackDirty(stampedData, {
-                fileName: state.fileName,
-                lastExportedMeta: state.lastSyncedMeta,
-                nowIso: resolveNowIso(),
-                kv: resolveKv(),
-              }).catch(() => {});
               get().pushToast(toastText().conflictDetected, 'warning');
               throw err;
             }
@@ -363,6 +407,7 @@ export function createFinansStore(
         set({
           data: stampedData,
           isDirty: true,
+          hasUnpersistedEdits: true,
           isSaving: false,
           recentFile: {
             source: 'fallback_copy',
@@ -376,6 +421,9 @@ export function createFinansStore(
           lastExportedMeta: state.lastSyncedMeta,
           nowIso: savedAt,
           kv: resolveKv(),
+        });
+        set({
+          hasUnpersistedEdits: !(deps.kv ? true : isPersistentKvAvailable()),
         });
         return result;
       });
@@ -392,12 +440,14 @@ export function createFinansStore(
       fileName: DEFAULT_FINANS_FILENAME,
       lastSyncedMeta: null,
       isDirty: false,
+      hasUnpersistedEdits: false,
       isSaving: false,
       isHydrated: false,
 
       conflict: null,
       newerDiskFile: null,
       bootNotice: null,
+      preservedIncompatibleData: null,
 
       activeTab: 'overview',
       insightsRange: '6M',
@@ -429,6 +479,23 @@ export function createFinansStore(
       clearToasts: () => set({ toasts: [] }),
       dismissBootNotice: () => set({ bootNotice: null }),
 
+      exportPreservedIncompatibleData: () => {
+        const preserved = get().preservedIncompatibleData;
+        if (!preserved) {
+          return null;
+        }
+        const exported = exportPreservedIncompatibleCopy(preserved, {
+          downloadTrigger: deps.downloadTrigger,
+        });
+        get().pushToast(toastText().exportedPreservedData, 'success');
+        return exported;
+      },
+
+      discardPreservedIncompatibleData: async () => {
+        await clearPreservedIncompatibleCopy(resolveKv()).catch(() => {});
+        set({ preservedIncompatibleData: null });
+      },
+
       // --- Storage & Conflict Actions ---
       hydrateStorage: async () => {
         const kv = resolveKv();
@@ -441,30 +508,52 @@ export function createFinansStore(
           getTranslations(useLanguageStore.getState().lang).gate.corruptedCacheNotice;
 
         try {
+          const fallback = await loadFallbackWorkingCopy(kv, { onCorrupted });
+          const preservedIncompatibleData = await loadPreservedIncompatibleCopy(kv);
+          const bootNotice =
+            hadCorruptedCache || preservedIncompatibleData !== null
+              ? getCorruptedNotice()
+              : null;
+
           if (mode === 'file_system') {
             const inspection = await inspectPersistedHandleState(kv, { onCorrupted });
+            const nextBootNotice =
+              hadCorruptedCache || preservedIncompatibleData !== null
+                ? getCorruptedNotice()
+                : null;
             if (inspection.status === 'ready' || inspection.status === 'needs_permission') {
               const handleMeta = await loadPersistedFileHandleMeta(kv).catch(() => null);
               const resolvedName =
                 inspection.handle.name || handleMeta?.fileName || DEFAULT_FINANS_FILENAME;
+              const hasDirtyFallback = fallback?.isDirty === true;
+
               set({
                 storageMode: 'file_system',
                 fileConnectionStatus:
                   inspection.status === 'ready' ? 'connected' : 'needs_permission',
                 fileHandle: inspection.handle,
-                fileName: resolvedName,
-                data: createEmptyFinanceData(resolveNowIso()),
-                lastSyncedMeta: null,
-                isDirty: false,
+                fileName: hasDirtyFallback && fallback ? fallback.fileName : resolvedName,
+                data: hasDirtyFallback && fallback ? fallback.data : createEmptyFinanceData(resolveNowIso()),
+                lastSyncedMeta: hasDirtyFallback && fallback ? fallback.lastExportedMeta : null,
+                isDirty: hasDirtyFallback,
+                hasUnpersistedEdits: false,
                 conflict: null,
                 newerDiskFile: null,
-                bootNotice: hadCorruptedCache ? getCorruptedNotice() : null,
-                recentFile: {
-                  source: 'file_handle',
-                  fileName: resolvedName,
-                  lastOpenedAt: handleMeta?.lastOpenedAt ?? null,
-                  isDirty: false,
-                },
+                bootNotice: nextBootNotice,
+                preservedIncompatibleData,
+                recentFile: hasDirtyFallback && fallback
+                  ? {
+                      source: 'fallback_copy',
+                      fileName: fallback.fileName,
+                      lastOpenedAt: fallback.lastSavedAt,
+                      isDirty: true,
+                    }
+                  : {
+                      source: 'file_handle',
+                      fileName: resolvedName,
+                      lastOpenedAt: handleMeta?.lastOpenedAt ?? null,
+                      isDirty: false,
+                    },
                 isDocumentOpen: false,
                 isHydrated: true,
               });
@@ -472,7 +561,6 @@ export function createFinansStore(
             }
           }
 
-          const fallback = await loadFallbackWorkingCopy(kv, { onCorrupted });
           if (fallback) {
             set({
               storageMode: mode,
@@ -482,9 +570,11 @@ export function createFinansStore(
               data: fallback.data,
               lastSyncedMeta: fallback.lastExportedMeta,
               isDirty: fallback.isDirty,
+              hasUnpersistedEdits: false,
               conflict: null,
               newerDiskFile: null,
-              bootNotice: hadCorruptedCache ? getCorruptedNotice() : null,
+              bootNotice,
+              preservedIncompatibleData,
               recentFile: {
                 source: 'fallback_copy',
                 fileName: fallback.fileName,
@@ -505,14 +595,22 @@ export function createFinansStore(
             data: createEmptyFinanceData(resolveNowIso()),
             lastSyncedMeta: null,
             isDirty: false,
+            hasUnpersistedEdits: false,
             conflict: null,
             newerDiskFile: null,
-            bootNotice: hadCorruptedCache ? getCorruptedNotice() : null,
+            bootNotice:
+              hadCorruptedCache || preservedIncompatibleData !== null
+                ? getCorruptedNotice()
+                : null,
+            preservedIncompatibleData,
             recentFile: null,
             isDocumentOpen: false,
             isHydrated: true,
           });
         } catch {
+          const preservedIncompatibleData = await loadPreservedIncompatibleCopy(kv).catch(
+            () => null,
+          );
           set({
             storageMode: mode,
             fileConnectionStatus: 'disconnected',
@@ -521,9 +619,11 @@ export function createFinansStore(
             data: createEmptyFinanceData(resolveNowIso()),
             lastSyncedMeta: null,
             isDirty: false,
+            hasUnpersistedEdits: false,
             conflict: null,
             newerDiskFile: null,
             bootNotice: getCorruptedNotice(),
+            preservedIncompatibleData,
             recentFile: null,
             isDocumentOpen: false,
             isHydrated: true,
@@ -554,6 +654,7 @@ export function createFinansStore(
           data: fallback.data,
           lastSyncedMeta: fallback.lastExportedMeta,
           isDirty: fallback.isDirty,
+          hasUnpersistedEdits: false,
           conflict: null,
           newerDiskFile: null,
           bootNotice: null,
@@ -594,6 +695,7 @@ export function createFinansStore(
           data: picked.data,
           lastSyncedMeta: toMetaSnapshot(picked.data),
           isDirty: false,
+          hasUnpersistedEdits: false,
           conflict: null,
           newerDiskFile: null,
           bootNotice: null,
@@ -626,6 +728,7 @@ export function createFinansStore(
               data: result.data,
               lastSyncedMeta: toMetaSnapshot(result.data),
               isDirty: false,
+              hasUnpersistedEdits: false,
               conflict: null,
               newerDiskFile: null,
               bootNotice: null,
@@ -681,6 +784,7 @@ export function createFinansStore(
             data: picked.data,
             lastSyncedMeta: toMetaSnapshot(picked.data),
             isDirty: false,
+            hasUnpersistedEdits: false,
             conflict: null,
             newerDiskFile: null,
             bootNotice: null,
@@ -711,6 +815,7 @@ export function createFinansStore(
           data: workingCopy.data,
           lastSyncedMeta: null,
           isDirty: true,
+          hasUnpersistedEdits: !(deps.kv ? true : isPersistentKvAvailable()),
           conflict: null,
           newerDiskFile: null,
           bootNotice: null,
@@ -756,6 +861,7 @@ export function createFinansStore(
           data: picked.data,
           lastSyncedMeta: toMetaSnapshot(picked.data),
           isDirty: false,
+          hasUnpersistedEdits: false,
           conflict: null,
           newerDiskFile: null,
           recentFile: {
@@ -797,6 +903,7 @@ export function createFinansStore(
           data: readResult.data,
           lastSyncedMeta: toMetaSnapshot(readResult.data),
           isDirty: false,
+          hasUnpersistedEdits: false,
           conflict: null,
           newerDiskFile: null,
           bootNotice: null,
@@ -882,6 +989,7 @@ export function createFinansStore(
           fileName: workingCopy.fileName,
           lastSyncedMeta: workingCopy.lastExportedMeta,
           isDirty: false,
+          hasUnpersistedEdits: false,
           conflict: null,
           newerDiskFile: null,
           bootNotice: null,
@@ -910,6 +1018,7 @@ export function createFinansStore(
           fileName: exported.fileName,
           lastSyncedMeta: exported.workingCopy.lastExportedMeta,
           isDirty: false,
+          hasUnpersistedEdits: false,
           conflict: null,
           recentFile: {
             source: 'fallback_copy',
@@ -946,6 +1055,7 @@ export function createFinansStore(
           fileName: exported.fileName,
           lastSyncedMeta: exported.workingCopy.lastExportedMeta,
           isDirty: false,
+          hasUnpersistedEdits: false,
           conflict: null,
           recentFile: {
             source: 'fallback_copy',
@@ -1011,6 +1121,7 @@ export function createFinansStore(
           fileName: readResult.fileName,
           lastSyncedMeta: toMetaSnapshot(readResult.data),
           isDirty: false,
+          hasUnpersistedEdits: false,
           conflict: null,
           newerDiskFile: null,
           fileConnectionStatus: 'connected',
@@ -1068,6 +1179,7 @@ export function createFinansStore(
               data: writeResult.data,
               lastSyncedMeta: toMetaSnapshot(writeResult.data),
               isDirty: false,
+              hasUnpersistedEdits: false,
               isSaving: false,
               conflict: null,
               newerDiskFile: null,
