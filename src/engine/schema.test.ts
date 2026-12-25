@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { SUPPORTED_CURRENCIES } from './currency';
 import {
   createEmptyFinanceData,
-  MAX_FINANS_AMOUNT,
-  MAX_FINANS_FILE_BYTES,
-  parseFinansData,
-  parseUntrustedFinansJson,
-  safeParseFinansData,
+  MAX_FINERRA_AMOUNT,
+  MAX_FINERRA_FILE_BYTES,
+  parseFinerraData,
+  parseUntrustedFinerraJson,
+  safeParseFinerraData,
 } from './schema';
 
 describe('schema', () => {
@@ -18,7 +18,7 @@ describe('schema', () => {
         revision: 4,
         updatedAt: '2026-12-22T10:00:00.000Z',
         currency: 'IDR',
-        customClient: 'finans-cli',
+        customClient: 'finerra-cli',
       },
       accounts: [
         {
@@ -49,9 +49,9 @@ describe('schema', () => {
       ],
     };
 
-    const parsed = parseFinansData(raw);
+    const parsed = parseFinerraData(raw);
     expect(parsed.extraRootFlag).toBe('keep-me');
-    expect(parsed.meta.customClient).toBe('finans-cli');
+    expect(parsed.meta.customClient).toBe('finerra-cli');
     expect(parsed.accounts[0]?.bankCode).toBe('014');
     expect(parsed.snapshots[0]?.source).toBe('manual');
     expect(parsed.selfDebtItems[0]?.serialNumber).toBe('ABC-123');
@@ -61,11 +61,11 @@ describe('schema', () => {
     const base = createEmptyFinanceData('2026-12-22T09:00:00.000Z');
 
     expect(
-      safeParseFinansData({ ...base, schemaVersion: 2 }).success,
+      safeParseFinerraData({ ...base, schemaVersion: 2 }).success,
     ).toBe(false);
 
     expect(
-      safeParseFinansData({
+      safeParseFinerraData({
         ...base,
         snapshots: [
           { id: 'bad', accountId: 'acc-bca', date: '2026-02-29', balance: 100 },
@@ -74,7 +74,7 @@ describe('schema', () => {
     ).toBe(false);
 
     expect(
-      safeParseFinansData({
+      safeParseFinerraData({
         ...base,
         selfDebtItems: [
           {
@@ -89,7 +89,7 @@ describe('schema', () => {
     ).toBe(false);
 
     expect(
-      safeParseFinansData({
+      safeParseFinerraData({
         ...base,
         selfDebtItems: [
           {
@@ -118,7 +118,7 @@ describe('schema', () => {
       snapshots: [],
       selfDebtItems: [],
     });
-    expect(safeParseFinansData(empty).success).toBe(true);
+    expect(safeParseFinerraData(empty).success).toBe(true);
   });
 
   it('defaults omitted meta.currency to IDR for backward compatibility and validates all 8 currencies', () => {
@@ -132,17 +132,17 @@ describe('schema', () => {
       snapshots: [],
       selfDebtItems: [],
     };
-    const parsedLegacy = parseFinansData(legacy);
+    const parsedLegacy = parseFinerraData(legacy);
     expect(parsedLegacy.meta.currency).toBe('IDR');
 
     for (const code of SUPPORTED_CURRENCIES) {
       const data = createEmptyFinanceData('2026-12-22T09:00:00.000Z', code);
       expect(data.meta.currency).toBe(code);
-      expect(safeParseFinansData(data).success).toBe(true);
+      expect(safeParseFinerraData(data).success).toBe(true);
     }
 
     expect(
-      safeParseFinansData({
+      safeParseFinerraData({
         ...legacy,
         meta: { ...legacy.meta, currency: 'BTC' },
       }).success,
@@ -150,8 +150,8 @@ describe('schema', () => {
   });
 
   it('rejects oversized JSON payloads over 10 MB', () => {
-    const oversized = ' '.repeat(MAX_FINANS_FILE_BYTES + 1);
-    expect(() => parseUntrustedFinansJson(oversized, 'huge.json')).toThrow(
+    const oversized = ' '.repeat(MAX_FINERRA_FILE_BYTES + 1);
+    expect(() => parseUntrustedFinerraJson(oversized, 'huge.json')).toThrow(
       /too large/i,
     );
   });
@@ -169,7 +169,7 @@ describe('schema', () => {
       '"extraKeep":"safe","__proto__":{"polluted":true},"constructor":{"prototype":{"polluted":true}},"prototype":{"polluted":true}',
     );
 
-    const parsed = parseUntrustedFinansJson(rawJson, 'untrusted.json');
+    const parsed = parseUntrustedFinerraJson(rawJson, 'untrusted.json');
     expect(parsed.extraKeep).toBe('safe');
     expect(parsed.accounts[0]?.customTag).toBe('ok');
     expect(Object.prototype.hasOwnProperty.call(parsed, '__proto__')).toBe(false);
@@ -178,24 +178,24 @@ describe('schema', () => {
     expect(({} as Record<string, unknown>).polluted).toBeUndefined();
   });
 
-  it('rejects balances and prices exceeding MAX_FINANS_AMOUNT or non-finite values', () => {
+  it('rejects balances and prices exceeding MAX_FINERRA_AMOUNT or non-finite values', () => {
     const base = createEmptyFinanceData('2026-12-22T09:00:00.000Z');
     expect(
-      safeParseFinansData({
+      safeParseFinerraData({
         ...base,
         snapshots: [
           {
             id: 's-huge',
             accountId: 'acc-1',
             date: '2026-12-22',
-            balance: MAX_FINANS_AMOUNT + 1,
+            balance: MAX_FINERRA_AMOUNT + 1,
           },
         ],
       }).success,
     ).toBe(false);
 
     expect(
-      safeParseFinansData({
+      safeParseFinerraData({
         ...base,
         snapshots: [
           {
@@ -209,13 +209,13 @@ describe('schema', () => {
     ).toBe(false);
 
     expect(
-      safeParseFinansData({
+      safeParseFinerraData({
         ...base,
         selfDebtItems: [
           {
             id: 'sd-huge',
             name: 'Too Big',
-            purchasePrice: MAX_FINANS_AMOUNT + 1,
+            purchasePrice: MAX_FINERRA_AMOUNT + 1,
             boughtDate: '2026-01-01',
             refreshDate: '2027-01-01',
           },
@@ -224,7 +224,7 @@ describe('schema', () => {
     ).toBe(false);
 
     expect(
-      safeParseFinansData({
+      safeParseFinerraData({
         ...base,
         selfDebtItems: [
           {

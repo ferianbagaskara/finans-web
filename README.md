@@ -1,8 +1,8 @@
-# FINANS — Financial with Luck
+# Finerra — Financial with Luck
 
-FINANS is a private personal finance tracker for your wealth and cash-purchase self-debt. It runs right in your browser and keeps everything in a single `finance-data.json` file on your own device.
+Finerra is a private personal finance tracker for your wealth and cash-purchase self-debt. It runs right in your browser and keeps everything in a single `finance-data.json` file on your own device.
 
-**Live app:** [https://ferianbagaskara.github.io/finans-web/](https://ferianbagaskara.github.io/finans-web/)
+**Live app:** [https://ferianbagaskara.github.io/finerra/](https://ferianbagaskara.github.io/finerra/)
 
 ## What You Can Track
 
@@ -14,7 +14,7 @@ FINANS is a private personal finance tracker for your wealth and cash-purchase s
 ## How to Use
 
 ### 1. Try it first
-1. Open [https://ferianbagaskara.github.io/finans-web/](https://ferianbagaskara.github.io/finans-web/).
+1. Open [https://ferianbagaskara.github.io/finerra/](https://ferianbagaskara.github.io/finerra/).
 2. Click **Download example data to test-drive**.
 3. Drag and drop `example-finance-data.json` onto the page to explore with sample numbers.
 
@@ -36,13 +36,13 @@ FINANS is a private personal finance tracker for your wealth and cash-purchase s
 
 ## Privacy & Your Data
 
-FINANS has no server, no login, and no tracking. It works offline and never sends your file over the internet.
+Finerra has no server, no login, and no tracking. It works offline and never sends your file over the internet.
 
 Your numbers stay inside your own `finance-data.json` file, which you can back up, move, or open anytime. You can also export your accounts and self-debt records to CSV files whenever you want.
 
 ## Run Locally
 
-If you want to run FINANS on your own computer:
+If you want to run Finerra on your own computer:
 
 ```bash
 npm install

@@ -6,7 +6,7 @@ import {
   FolderOpen,
   LogOut,
 } from 'lucide-react';
-import { useFinansStore } from '../store/useFinansStore';
+import { useFinerraStore } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
 
 interface FileStatusPillProps {
@@ -17,16 +17,16 @@ export const FileStatusPill: React.FC<FileStatusPillProps> = ({
   onOpenDataExports,
 }) => {
   const { t } = useI18n();
-  const fileConnectionStatus = useFinansStore((s) => s.fileConnectionStatus);
-  const fileName = useFinansStore((s) => s.fileName);
-  const isDirty = useFinansStore((s) => s.isDirty);
-  const isSaving = useFinansStore((s) => s.isSaving);
+  const fileConnectionStatus = useFinerraStore((s) => s.fileConnectionStatus);
+  const fileName = useFinerraStore((s) => s.fileName);
+  const isDirty = useFinerraStore((s) => s.isDirty);
+  const isSaving = useFinerraStore((s) => s.isSaving);
 
-  const exportJsonBackup = useFinansStore((s) => s.exportJsonBackup);
-  const quickSave = useFinansStore((s) => s.quickSave);
-  const regrantFilePermission = useFinansStore((s) => s.regrantFilePermission);
-  const closeActiveDocument = useFinansStore((s) => s.closeActiveDocument);
-  const pushToast = useFinansStore((s) => s.pushToast);
+  const exportJsonBackup = useFinerraStore((s) => s.exportJsonBackup);
+  const quickSave = useFinerraStore((s) => s.quickSave);
+  const regrantFilePermission = useFinerraStore((s) => s.regrantFilePermission);
+  const closeActiveDocument = useFinerraStore((s) => s.closeActiveDocument);
+  const pushToast = useFinerraStore((s) => s.pushToast);
 
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);

@@ -11,11 +11,11 @@ import { initLanguage } from './i18n';
 import { registerPreloadErrorRecovery } from './lib/recovery';
 import { initTheme } from './lib/theme';
 import { isPersistentKvAvailable } from './storage/kv';
-import { canSafelyReloadForDeployment, useFinansStore } from './store/useFinansStore';
+import { canSafelyReloadForDeployment, useFinerraStore } from './store/useFinerraStore';
 
 registerPreloadErrorRecovery({
   canSafelyReload: () =>
-    canSafelyReloadForDeployment(useFinansStore.getState(), isPersistentKvAvailable()),
+    canSafelyReloadForDeployment(useFinerraStore.getState(), isPersistentKvAvailable()),
 });
 initTheme();
 initLanguage();
@@ -29,5 +29,5 @@ if (rootEl) {
       </ErrorBoundary>
     </StrictMode>,
   );
-  window.__FINANS_BOOTED__ = true;
+  window.__FINERRA_BOOTED__ = true;
 }

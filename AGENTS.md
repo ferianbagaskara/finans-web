@@ -1,15 +1,15 @@
 ---
-description: Core engineering guardrails, Archetype 1 stack constraints, approved community skills, and verification rules for FINANS (finans-web).
+description: Core engineering guardrails, Archetype 1 stack constraints, approved community skills, and verification rules for Finerra (finerra).
 ---
 
-# FINANS — Agent Operating Rules
+# Finerra — Agent Operating Rules
 
 ## 1. Source of Truth & Precedence
 Before writing code, consult:
 - `docs/PRD.md` — functional requirements, exact 4-tab scope, and domain math.
 - `docs/DESIGN.md` — Soft Modern Consumer colors, typography, radii, and anti-slop bans.
 - `docs/PROGRESS.md` — active phase, completed items, and next step.
-- **Precedence:** Project specs (`docs/PRD.md`, `docs/DESIGN.md`, `AGENTS.md`, and custom `.agents/skills/{anti-slop-ui,antigravity-orchestrator,finans-domain-math}`) override third-party community skills whenever rules conflict. Ignore Next.js/SSR/backend/locale-auto-detection guidance from external skills.
+- **Precedence:** Project specs (`docs/PRD.md`, `docs/DESIGN.md`, `AGENTS.md`, and custom `.agents/skills/{anti-slop-ui,antigravity-orchestrator,finerra-domain-math}`) override third-party community skills whenever rules conflict. Ignore Next.js/SSR/backend/locale-auto-detection guidance from external skills.
 
 ## 2. Approved Third-Party Skills (MIT Only)
 Keep `.agents/skills/` lean—install only these targeted MIT-licensed community skills (review each `SKILL.md` and any bundled scripts before committing; never install full overlapping packs):
@@ -21,7 +21,7 @@ Keep `.agents/skills/` lean—install only these targeted MIT-licensed community
 
 ## 3. Hard Invariants (Never Violate)
 1. **Zero Network Traffic:** Never add `fetch()`, analytics, remote fonts, CDNs, or backend SDKs. Enforce CSP `connect-src 'none'` via `<meta http-equiv="Content-Security-Policy">` in `index.html`.
-2. **GitHub Pages Subpath Config:** Repository name is `finans-web` (deployed to `https://ferianbagaskara.github.io/finans-web/`). Always configure `base: '/finans-web/'` in `vite.config.ts` and matching `/finans-web/` `start_url`/`scope` in `vite-plugin-pwa`.
+2. **GitHub Pages Subpath Config:** Repository name is `finerra` (deployed to `https://ferianbagaskara.github.io/finerra/`). Always configure `base: '/finerra/'` in `vite.config.ts` and matching `/finerra/` `start_url`/`scope` in `vite-plugin-pwa`.
 3. **Archetype 1 Stack Rules:**
    - **Tailwind CSS v4 only:** Configure via `@tailwindcss/vite` and `@theme` in `src/styles/index.css`. Never create `tailwind.config.js`, `postcss.config.js`, or install Tailwind v3 plugins.
    - **Recharts v3+:** Pin `recharts` `^3.0.0`. Always wrap `ResponsiveContainer` inside a parent with an explicit pixel height (`h-[240px]`, `h-[280px]`) to prevent zero-height collapse.

@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react';
-import { useFinansStore, type ToastItem, type ToastKind } from '../store/useFinansStore';
+import { useFinerraStore, type ToastItem, type ToastKind } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
 
 const ICON_BY_KIND: Record<ToastKind, React.ReactNode> = {
@@ -44,8 +44,8 @@ const ToastRow: React.FC<ToastRowProps> = ({ toast, onDismiss }) => {
 };
 
 export const ToastContainer: React.FC = () => {
-  const toasts = useFinansStore((s) => s.toasts);
-  const dismissToast = useFinansStore((s) => s.dismissToast);
+  const toasts = useFinerraStore((s) => s.toasts);
+  const dismissToast = useFinerraStore((s) => s.dismissToast);
 
   if (toasts.length === 0) return null;
 

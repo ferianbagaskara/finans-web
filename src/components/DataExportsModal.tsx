@@ -14,8 +14,8 @@ import {
   DEFAULT_CURRENCY,
   type CurrencyCode,
 } from '../engine/currency';
-import { formatFinansFileError } from '../storage/fileSystem';
-import { useFinansStore } from '../store/useFinansStore';
+import { formatFinerraFileError } from '../storage/fileSystem';
+import { useFinerraStore } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
 
 interface DataExportsModalProps {
@@ -28,23 +28,23 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
   onOpenChange,
 }) => {
   const { lang, t } = useI18n();
-  const storageMode = useFinansStore((s) => s.storageMode);
-  const fileConnectionStatus = useFinansStore((s) => s.fileConnectionStatus);
-  const fileName = useFinansStore((s) => s.fileName);
-  const isDirty = useFinansStore((s) => s.isDirty);
-  const currency = useFinansStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
+  const storageMode = useFinerraStore((s) => s.storageMode);
+  const fileConnectionStatus = useFinerraStore((s) => s.fileConnectionStatus);
+  const fileName = useFinerraStore((s) => s.fileName);
+  const isDirty = useFinerraStore((s) => s.isDirty);
+  const currency = useFinerraStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
 
-  const openLocalFile = useFinansStore((s) => s.openLocalFile);
-  const saveAsNewLocalFile = useFinansStore((s) => s.saveAsNewLocalFile);
-  const regrantFilePermission = useFinansStore((s) => s.regrantFilePermission);
-  const closeActiveDocument = useFinansStore((s) => s.closeActiveDocument);
-  const setCurrency = useFinansStore((s) => s.setCurrency);
-  const importFallbackJson = useFinansStore((s) => s.importFallbackJson);
-  const exportFallbackJson = useFinansStore((s) => s.exportFallbackJson);
-  const exportJsonBackup = useFinansStore((s) => s.exportJsonBackup);
-  const exportSnapshotsCsv = useFinansStore((s) => s.exportSnapshotsCsv);
-  const exportSelfDebtCsv = useFinansStore((s) => s.exportSelfDebtCsv);
-  const pushToast = useFinansStore((s) => s.pushToast);
+  const openLocalFile = useFinerraStore((s) => s.openLocalFile);
+  const saveAsNewLocalFile = useFinerraStore((s) => s.saveAsNewLocalFile);
+  const regrantFilePermission = useFinerraStore((s) => s.regrantFilePermission);
+  const closeActiveDocument = useFinerraStore((s) => s.closeActiveDocument);
+  const setCurrency = useFinerraStore((s) => s.setCurrency);
+  const importFallbackJson = useFinerraStore((s) => s.importFallbackJson);
+  const exportFallbackJson = useFinerraStore((s) => s.exportFallbackJson);
+  const exportJsonBackup = useFinerraStore((s) => s.exportJsonBackup);
+  const exportSnapshotsCsv = useFinerraStore((s) => s.exportSnapshotsCsv);
+  const exportSelfDebtCsv = useFinerraStore((s) => s.exportSelfDebtCsv);
+  const pushToast = useFinerraStore((s) => s.pushToast);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -76,7 +76,7 @@ export const DataExportsModal: React.FC<DataExportsModalProps> = ({
       await importFallbackJson(file);
       onOpenChange(false);
     } catch (err) {
-      pushToast(formatFinansFileError(err, lang), 'error');
+      pushToast(formatFinerraFileError(err, lang), 'error');
     }
   };
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FinansDataSchema, MAX_SNAPSHOT_NOTE_LENGTH } from './schema';
+import { FinerraDataSchema, MAX_SNAPSHOT_NOTE_LENGTH } from './schema';
 import type { Account, Snapshot } from './types';
 import {
   computeMomPercent,
@@ -218,7 +218,7 @@ describe('wealth', () => {
 
   it('resolves latest-snapshot note only, supports notes map, omits empty notes, and validates 200-char bound', () => {
     // Backward compatibility: snapshot without note/notes loads cleanly
-    const legacyParse = FinansDataSchema.safeParse({
+    const legacyParse = FinerraDataSchema.safeParse({
       schemaVersion: 1,
       meta: { revision: 1, updatedAt: '2026-12-22T09:00:00.000Z' },
       accounts: [{ id: 'fl-1', name: 'BCA', tier: 'full_liquid' }],
@@ -228,7 +228,7 @@ describe('wealth', () => {
     expect(legacyParse.success).toBe(true);
 
     // 200-char cap enforced in schema
-    const tooLongParse = FinansDataSchema.safeParse({
+    const tooLongParse = FinerraDataSchema.safeParse({
       schemaVersion: 1,
       meta: { revision: 1, updatedAt: '2026-12-22T09:00:00.000Z' },
       accounts: [{ id: 'fl-1', name: 'BCA', tier: 'full_liquid' }],

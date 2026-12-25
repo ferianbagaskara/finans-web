@@ -1,5 +1,5 @@
 import { roundTo2 } from '../engine/currency';
-import { MAX_FINANS_AMOUNT } from '../engine/schema';
+import { MAX_FINERRA_AMOUNT } from '../engine/schema';
 import type { Language } from '../i18n';
 
 const INTEGER_FORMATTERS: Record<Language, Intl.NumberFormat> = {
@@ -42,7 +42,7 @@ export function formatAmountInput(
  * and decimal separators (`.` decimal / `,` thousand for `en`; `,` decimal /
  * `.` thousand for `id`). Returns `null` when no digits are present, otherwise
  * a non-negative number rounded to 2 decimal places and clamped to
- * `MAX_FINANS_AMOUNT`.
+ * `MAX_FINERRA_AMOUNT`.
  */
 export function parseAmountInput(raw: string, lang: Language = 'en'): number | null {
   const cleaned = raw.replace(/[^0-9.,]/g, '');
@@ -65,9 +65,9 @@ export function parseAmountInput(raw: string, lang: Language = 'en'): number | n
   }
 
   if (!Number.isFinite(numeric)) {
-    return MAX_FINANS_AMOUNT;
+    return MAX_FINERRA_AMOUNT;
   }
-  return Math.min(MAX_FINANS_AMOUNT, Math.max(0, numeric));
+  return Math.min(MAX_FINERRA_AMOUNT, Math.max(0, numeric));
 }
 
 /**
@@ -95,7 +95,7 @@ export function formatLiveAmountString(raw: string, lang: Language = 'en'): stri
 
     const formattedInt = rawIntDigits
       ? INTEGER_FORMATTERS[lang].format(
-          Math.min(MAX_FINANS_AMOUNT, Math.trunc(Number(rawIntDigits))),
+          Math.min(MAX_FINERRA_AMOUNT, Math.trunc(Number(rawIntDigits))),
         )
       : '0';
     return `${formattedInt}${decimalSep}${rawFracDigits}`;
@@ -105,7 +105,7 @@ export function formatLiveAmountString(raw: string, lang: Language = 'en'): stri
   if (digits.length === 0) {
     return '';
   }
-  const numeric = Math.min(MAX_FINANS_AMOUNT, Math.trunc(Number(digits)));
+  const numeric = Math.min(MAX_FINERRA_AMOUNT, Math.trunc(Number(digits)));
   return INTEGER_FORMATTERS[lang].format(numeric);
 }
 

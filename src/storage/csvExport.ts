@@ -1,9 +1,9 @@
 import { resolveCurrency } from '../engine/currency';
 import { todayISODate } from '../engine/dates';
 import { evaluateSelfDebtItem } from '../engine/selfDebt';
-import type { FinansData, ISODate } from '../engine/types';
+import type { FinerraData, ISODate } from '../engine/types';
 import { getSnapshotNote } from '../engine/wealth';
-import { serializeFinansData } from './fileSystem';
+import { serializeFinerraData } from './fileSystem';
 
 export type CsvCellValue = string | number | boolean | null | undefined;
 export type BlobDownloadTrigger = (blob: Blob, filename: string) => void;
@@ -83,7 +83,7 @@ export function encodeCsv(
 /**
  * Builds a deterministic Snapshots CSV sorted by date asc, account name asc, snapshot id asc.
  */
-export function buildSnapshotsCsv(data: FinansData): string {
+export function buildSnapshotsCsv(data: FinerraData): string {
   const currency = resolveCurrency(data.meta.currency);
   const accountById = new Map(data.accounts.map((acc) => [acc.id, acc]));
 
@@ -120,7 +120,7 @@ export function buildSnapshotsCsv(data: FinansData): string {
  * sorted by boughtDate asc, name asc, id asc.
  */
 export function buildSelfDebtCsv(
-  data: FinansData,
+  data: FinerraData,
   asOfDate: ISODate = todayISODate(),
 ): string {
   const currency = resolveCurrency(data.meta.currency);
@@ -162,8 +162,8 @@ export function buildSelfDebtCsv(
   return encodeCsv(SELF_DEBT_CSV_HEADERS, rows);
 }
 
-function buildFinansJsonBackup(data: FinansData): string {
-  return serializeFinansData(data);
+function buildFinerraJsonBackup(data: FinerraData): string {
+  return serializeFinerraData(data);
 }
 
 /**
@@ -188,8 +188,8 @@ export function triggerBlobDownload(blob: Blob, filename: string): void {
   }, 0);
 }
 
-export function downloadFinansJsonBackup(
-  data: FinansData,
+export function downloadFinerraJsonBackup(
+  data: FinerraData,
   options?: {
     filename?: string;
     asOfDate?: ISODate;
@@ -198,7 +198,7 @@ export function downloadFinansJsonBackup(
 ): { blob: Blob; filename: string; content: string } {
   const dateStamp = options?.asOfDate ?? todayISODate();
   const filename = options?.filename ?? `finance-data-${dateStamp}.json`;
-  const content = buildFinansJsonBackup(data);
+  const content = buildFinerraJsonBackup(data);
   const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
   const trigger = options?.downloadTrigger ?? triggerBlobDownload;
   trigger(blob, filename);
@@ -206,7 +206,7 @@ export function downloadFinansJsonBackup(
 }
 
 export function downloadSnapshotsCsv(
-  data: FinansData,
+  data: FinerraData,
   options?: {
     filename?: string;
     asOfDate?: ISODate;
@@ -214,7 +214,7 @@ export function downloadSnapshotsCsv(
   },
 ): { blob: Blob; filename: string; content: string } {
   const dateStamp = options?.asOfDate ?? todayISODate();
-  const filename = options?.filename ?? `finans-snapshots-${dateStamp}.csv`;
+  const filename = options?.filename ?? `finerra-snapshots-${dateStamp}.csv`;
   const content = buildSnapshotsCsv(data);
   const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
   const trigger = options?.downloadTrigger ?? triggerBlobDownload;
@@ -223,7 +223,7 @@ export function downloadSnapshotsCsv(
 }
 
 export function downloadSelfDebtCsv(
-  data: FinansData,
+  data: FinerraData,
   options?: {
     filename?: string;
     asOfDate?: ISODate;
@@ -231,7 +231,7 @@ export function downloadSelfDebtCsv(
   },
 ): { blob: Blob; filename: string; content: string } {
   const dateStamp = options?.asOfDate ?? todayISODate();
-  const filename = options?.filename ?? `finans-self-debt-${dateStamp}.csv`;
+  const filename = options?.filename ?? `finerra-self-debt-${dateStamp}.csv`;
   const content = buildSelfDebtCsv(data, dateStamp);
   const blob = new Blob([content], { type: 'text/csv;charset=utf-8' });
   const trigger = options?.downloadTrigger ?? triggerBlobDownload;

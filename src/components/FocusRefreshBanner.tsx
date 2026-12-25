@@ -1,16 +1,16 @@
 import React, { useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
-import { useFinansStore } from '../store/useFinansStore';
+import { useFinerraStore } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
 
 export const FocusRefreshBanner: React.FC = () => {
   const { t } = useI18n();
-  const newerDiskFile = useFinansStore((s) => s.newerDiskFile);
-  const conflict = useFinansStore((s) => s.conflict);
-  const fileName = useFinansStore((s) => s.fileName);
-  const reloadFromDisk = useFinansStore((s) => s.reloadFromDisk);
-  const dismissNewerDiskBanner = useFinansStore((s) => s.dismissNewerDiskBanner);
-  const pushToast = useFinansStore((s) => s.pushToast);
+  const newerDiskFile = useFinerraStore((s) => s.newerDiskFile);
+  const conflict = useFinerraStore((s) => s.conflict);
+  const fileName = useFinerraStore((s) => s.fileName);
+  const reloadFromDisk = useFinerraStore((s) => s.reloadFromDisk);
+  const dismissNewerDiskBanner = useFinerraStore((s) => s.dismissNewerDiskBanner);
+  const pushToast = useFinerraStore((s) => s.pushToast);
 
   const [reloading, setReloading] = useState(false);
 

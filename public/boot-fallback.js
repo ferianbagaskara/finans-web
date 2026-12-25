@@ -1,19 +1,22 @@
 (function () {
-  var BASE_PATH = '/finans-web/';
-  var BASE_NO_SLASH = '/finans-web';
-  var BASE_SEGMENT = 'finans-web';
-  var STORAGE_PREFIXES = ['finans-', 'finans:'];
+  var BASE_PATH = '/finerra/';
+  var BASE_NO_SLASH = '/finerra';
+  var BASE_SEGMENT = 'finerra';
+  var STORAGE_PREFIXES = ['finerra-', 'finerra:'];
   var FALLBACK_TIMEOUT_MS = 5000;
 
   try {
-    if (window.localStorage && window.localStorage.getItem('finans-theme') === 'dark') {
-      document.documentElement.classList.add('dark');
+    if (window.localStorage) {
+      var storedTheme = window.localStorage.getItem('finerra-theme');
+      if (storedTheme === 'dark') {
+        document.documentElement.classList.add('dark');
+      }
     }
   } catch (err) {
     // Ignore blocked localStorage.
   }
 
-  function isFinansStorageKey(key) {
+  function isFinerraStorageKey(key) {
     if (typeof key !== 'string') return false;
     for (var i = 0; i < STORAGE_PREFIXES.length; i += 1) {
       if (key.indexOf(STORAGE_PREFIXES[i]) === 0) return true;
@@ -21,16 +24,16 @@
     return false;
   }
 
-  function isFinansCacheName(name) {
+  function isFinerraCacheName(name) {
     if (typeof name !== 'string') return false;
     return (
-      name.indexOf('finans-') === 0 ||
+      name.indexOf('finerra-') === 0 ||
       name.indexOf(BASE_PATH) !== -1 ||
       name.indexOf(BASE_SEGMENT) !== -1
     );
   }
 
-  function isFinansScope(scope) {
+  function isFinerraScope(scope) {
     try {
       var parsed = new URL(scope, window.location.origin);
       if (parsed.origin !== window.location.origin) return false;
@@ -43,14 +46,14 @@
     }
   }
 
-  function clearFinansSessionKeys() {
+  function clearFinerraSessionKeys() {
     try {
       var store = window.sessionStorage;
       if (!store) return;
       var keys = [];
       for (var i = 0; i < store.length; i += 1) {
         var key = store.key(i);
-        if (key !== null && isFinansStorageKey(key)) {
+        if (key !== null && isFinerraStorageKey(key)) {
           keys.push(key);
         }
       }
@@ -66,7 +69,7 @@
     }
   }
 
-  function refreshFinansCacheAndReload(button) {
+  function refreshFinerraCacheAndReload(button) {
     if (button) {
       button.disabled = true;
       button.textContent = 'Refreshing cache…';
@@ -82,7 +85,7 @@
             .then(function (regs) {
               var pending = [];
               for (var i = 0; i < regs.length; i += 1) {
-                if (isFinansScope(regs[i].scope)) {
+                if (isFinerraScope(regs[i].scope)) {
                   pending.push(regs[i].unregister());
                 }
               }
@@ -103,7 +106,7 @@
             .then(function (keys) {
               var pending = [];
               for (var i = 0; i < keys.length; i += 1) {
-                if (isFinansCacheName(keys[i])) {
+                if (isFinerraCacheName(keys[i])) {
                   pending.push(window.caches.delete(keys[i]));
                 }
               }
@@ -116,7 +119,7 @@
       // Ignore cache storage errors.
     }
 
-    clearFinansSessionKeys();
+    clearFinerraSessionKeys();
 
     Promise.allSettled(tasks).finally(function () {
       window.location.reload();
@@ -124,17 +127,17 @@
   }
 
   function revealFallback() {
-    if (window.__FINANS_BOOTED__ === true) return;
-    var el = document.getElementById('finans-boot-fallback');
+    if (window.__FINERRA_BOOTED__ === true) return;
+    var el = document.getElementById('finerra-boot-fallback');
     if (!el) return;
-    el.classList.add('finans-boot-fallback--visible');
+    el.classList.add('finerra-boot-fallback--visible');
 
-    var btn = document.getElementById('finans-boot-refresh-cache');
+    var btn = document.getElementById('finerra-boot-refresh-cache');
     if (btn && !btn.dataset.wired) {
       btn.hidden = false;
       btn.dataset.wired = '1';
       btn.addEventListener('click', function () {
-        refreshFinansCacheAndReload(btn);
+        refreshFinerraCacheAndReload(btn);
       });
     }
   }
@@ -142,7 +145,7 @@
   window.addEventListener(
     'error',
     function (event) {
-      if (window.__FINANS_BOOTED__ === true) return;
+      if (window.__FINERRA_BOOTED__ === true) return;
       var target = event && event.target;
       if (target && target.tagName === 'SCRIPT') {
         revealFallback();
@@ -152,7 +155,7 @@
   );
 
   window.setTimeout(function () {
-    if (window.__FINANS_BOOTED__ !== true) {
+    if (window.__FINERRA_BOOTED__ !== true) {
       revealFallback();
     }
   }, FALLBACK_TIMEOUT_MS);

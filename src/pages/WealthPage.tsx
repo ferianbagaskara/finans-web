@@ -12,7 +12,7 @@ import { LIQUIDITY_TIERS, type Account, type LiquidityTier } from '../engine/typ
 import { computeWealthSummary } from '../engine/wealth';
 import { PrivacyValue } from '../components/PrivacyValue';
 import { formatCurrency, formatPercent, formatShortDate, getTierMeta } from '../lib/format';
-import { useFinansStore } from '../store/useFinansStore';
+import { useFinerraStore } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
 
 interface WealthPageProps {
@@ -25,10 +25,10 @@ export const WealthPage: React.FC<WealthPageProps> = ({
   onEditAccount,
 }) => {
   const { lang, t } = useI18n();
-  const accounts = useFinansStore((s) => s.data.accounts);
-  const snapshots = useFinansStore((s) => s.data.snapshots);
-  const currency = useFinansStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
-  const privacyBlur = useFinansStore((s) => s.privacyBlur);
+  const accounts = useFinerraStore((s) => s.data.accounts);
+  const snapshots = useFinerraStore((s) => s.data.snapshots);
+  const currency = useFinerraStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
+  const privacyBlur = useFinerraStore((s) => s.privacyBlur);
 
   const [tierSorts, setTierSorts] = useState<
     Record<LiquidityTier, SortState<WealthSortKey> | null>

@@ -1,9 +1,9 @@
 import { DEFAULT_CURRENCY } from '../engine/currency';
-import type { FinansData, FinansMeta } from '../engine/types';
+import type { FinerraData, FinerraMeta } from '../engine/types';
 
 export const DEFAULT_TIMESTAMP_JITTER_MS = 2_000;
 
-export type MetaSnapshot = Pick<FinansMeta, 'revision' | 'updatedAt'>;
+export type MetaSnapshot = Pick<FinerraMeta, 'revision' | 'updatedAt'>;
 
 export type ConflictReason =
   | 'none'
@@ -25,14 +25,14 @@ export class SyncConflictError extends Error {
   readonly expectedMeta: MetaSnapshot;
   readonly diskMeta: MetaSnapshot;
   readonly reason: Exclude<ConflictReason, 'none'>;
-  readonly diskData?: FinansData;
+  readonly diskData?: FinerraData;
 
   constructor(params: {
     message?: string;
     expectedMeta: MetaSnapshot;
     diskMeta: MetaSnapshot;
     reason: Exclude<ConflictReason, 'none'>;
-    diskData?: FinansData;
+    diskData?: FinerraData;
   }) {
     super(
       params.message ??
@@ -137,7 +137,7 @@ export function compareFileMeta(
  */
 export function assertNoWriteConflict(
   expectedMeta: MetaSnapshot,
-  diskData: FinansData,
+  diskData: FinerraData,
   jitterToleranceMs: number = DEFAULT_TIMESTAMP_JITTER_MS,
 ): void {
   const result = compareFileMeta(expectedMeta, diskData.meta, jitterToleranceMs);
@@ -159,9 +159,9 @@ export function assertNoWriteConflict(
  * any unknown custom fields stored on `meta`.
  */
 export function nextMeta(
-  currentMeta: FinansMeta,
+  currentMeta: FinerraMeta,
   nowIso: string = new Date().toISOString(),
-): FinansMeta {
+): FinerraMeta {
   return {
     ...currentMeta,
     revision: currentMeta.revision + 1,
@@ -177,7 +177,7 @@ export type FocusRefreshCheckResult =
       isNewerOnDisk: boolean;
       reason: Exclude<ConflictReason, 'none'>;
       diskMeta: MetaSnapshot;
-      diskData: FinansData;
+      diskData: FinerraData;
     }
   | { status: 'unavailable' };
 
@@ -186,11 +186,11 @@ export type FocusRefreshCheckResult =
  * Returns `{ status: 'unavailable' }` if the file cannot be read without a prompt.
  */
 export async function inspectDiskForExternalUpdate(params: {
-  readDiskData: () => Promise<FinansData | null>;
+  readDiskData: () => Promise<FinerraData | null>;
   expectedMeta: MetaSnapshot;
   jitterToleranceMs?: number;
 }): Promise<FocusRefreshCheckResult> {
-  let diskData: FinansData | null;
+  let diskData: FinerraData | null;
   try {
     diskData = await params.readDiskData();
   } catch {

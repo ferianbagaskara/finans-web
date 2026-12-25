@@ -58,8 +58,8 @@ describe('i18n dictionaries & helpers', () => {
     expect(en.common.catchphrase).toBe('Financial with Luck');
     expect(en.gate.footer).toContain('Financial with Luck');
 
-    expect(id.common.catchphrase).toBe('Finansial Tanpa Sial');
-    expect(id.gate.footer).toContain('Finansial Tanpa Sial');
+    expect(id.common.catchphrase).toBe('Ga Bikin Sial Finansial');
+    expect(id.gate.footer).toContain('Ga Bikin Sial Finansial');
 
     // Preserved terms in Bahasa Indonesia
     expect(id.nav.overview).toBe('Overview');

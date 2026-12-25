@@ -2,8 +2,8 @@ import type { TranslationDict } from './en';
 
 export const id: TranslationDict = {
   common: {
-    brandName: 'FINANS',
-    catchphrase: 'Finansial Tanpa Sial',
+    brandName: 'Finerra',
+    catchphrase: 'Ga Bikin Sial Finansial',
     cancel: 'Batal',
     save: 'Simpan',
     saving: 'Menyimpan…',
@@ -58,7 +58,7 @@ export const id: TranslationDict = {
   },
   gate: {
     title: 'Buka atau buat file data keuangan Anda',
-    subtitleBefore: 'FINANS mencatat kekayaan dan self-debt langsung dalam satu file ',
+    subtitleBefore: 'Finerra mencatat kekayaan dan self-debt langsung dalam satu file ',
     subtitleAfter: ' di perangkat Anda. Tanpa server, tanpa akun, 100% privat.',
     recent: 'Terakhir dibuka',
     localFile: 'File lokal',
@@ -76,14 +76,14 @@ export const id: TranslationDict = {
     createNew: 'Buat file baru',
     invalidDrop: 'Harap lepas file finance-data.json yang valid.',
     privacyGuarantee: "File Anda tidak pernah meninggalkan perangkat. Kebijakan connect-src 'none' aktif.",
-    newToFinans: 'Baru menggunakan FINANS?',
+    newToFinerra: 'Baru menggunakan Finerra?',
     downloadExample: 'Unduh contoh data untuk dicoba',
     downloadedExampleToast: 'Berhasil mengunduh example-finance-data.json — lepas atau buka untuk mencoba',
     corruptedCacheNotice:
       'Data browser yang tidak kompatibel telah disimpan dengan aman agar dapat Anda ekspor. File finance-data.json lokal di perangkat Anda tetap aman — buka atau buat file di bawah.',
     exportPreservedData: 'Ekspor data tersimpan',
     discardPreservedData: 'Buang',
-    footer: 'FINANS · Finansial Tanpa Sial · Lisensi MIT',
+    footer: 'Finerra · Ga Bikin Sial Finansial · Lisensi MIT',
   },
   shell: {
     addPurchase: 'Tambah barang',
@@ -417,10 +417,10 @@ export const id: TranslationDict = {
     savedLocalCopyTo: (fileName: string) => `Salinan lokal disimpan ke ${fileName}`,
     downloadedFile: (fileName: string) => `Mengunduh ${fileName}`,
     currencyUpdated: (code: string) => `Mata uang diubah ke ${code}`,
-    exportedPreservedData: 'Berhasil mengunduh finans-preserved-data.json',
+    exportedPreservedData: 'Berhasil mengunduh finerra-preserved-data.json',
   },
   errors: {
-    unsupportedVersion: 'Format file tidak didukung. Gunakan file FINANS schemaVersion 1.',
+    unsupportedVersion: 'Format file tidak didukung. Gunakan file Finerra schemaVersion 1.',
     invalidStructure: (message: string) => `Struktur finance-data.json tidak valid: ${message}`,
     schemaValidationFailed: 'Validasi skema gagal.',
     malformedJson: 'File JSON rusak. Harap pilih file finance-data.json yang valid.',
@@ -429,18 +429,18 @@ export const id: TranslationDict = {
   errorBoundary: {
     title: 'Terjadi kesalahan',
     description:
-      'FINANS mengalami kesalahan tak terduga saat memuat halaman ini. File finance-data.json lokal di perangkat Anda tetap aman.',
+      'Finerra mengalami kesalahan tak terduga saat memuat halaman ini. File finance-data.json lokal di perangkat Anda tetap aman.',
     detailsLabel: 'Detail kesalahan',
     reloadApp: 'Muat ulang aplikasi',
     refreshCache: 'Muat ulang cache aplikasi',
     refreshingCache: 'Menyegarkan cache…',
     refreshCacheNote:
       'Hanya menyegarkan file cache aplikasi — file finance-data.json lokal, perubahan browser yang belum diekspor, dan tautan file Anda tetap aman.',
-    advancedResetSummary: 'Perlu reset data browser FINANS?',
-    resetBrowserData: 'Reset data browser FINANS',
+    advancedResetSummary: 'Perlu reset data browser Finerra?',
+    resetBrowserData: 'Reset data browser Finerra',
     resettingBrowserData: 'Mereset data…',
-    confirmResetBrowserData: 'Konfirmasi reset data browser FINANS',
+    confirmResetBrowserData: 'Konfirmasi reset data browser Finerra',
     resetBrowserDataWarning:
-      'Hanya menghapus salinan kerja dan pengaturan browser FINANS. File finance-data.json lokal di perangkat Anda dan aplikasi lain di domain ini tidak terpengaruh.',
+      'Hanya menghapus salinan kerja dan pengaturan browser Finerra. File finance-data.json lokal di perangkat Anda dan aplikasi lain di domain ini tidak terpengaruh.',
   },
 };

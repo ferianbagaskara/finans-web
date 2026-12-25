@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 
-declare const __FINANS_BUILD_ID__: string;
+declare const __FINERRA_BUILD_ID__: string;
 
 interface Window {
-  __FINANS_BOOTED__?: boolean;
+  __FINERRA_BOOTED__?: boolean;
 }

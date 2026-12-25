@@ -8,7 +8,7 @@ description: Maximizes output quality and token efficiency inside Google Antigra
 ## 1. Planner Handoff Discipline (Prevent Mid-Task Escalations)
 Antigravity's Orchestrator runs a read-only Planner followed by a fast Executor. Ambiguous plans trigger expensive mid-task escalations and retry loops. Every plan MUST include:
 1. **Exact File List:** Every file to create or edit, with explicit export signatures and TypeScript types.
-2. **Explicit Stack Constraints:** Remind the Executor of Archetype 1 specifics relevant to the task (e.g., `@tailwindcss/vite` with `@theme`—no `tailwind.config.js`; `recharts@^3`; `@radix-ui/react-dialog`; `base: '/finans-web/'`).
+2. **Explicit Stack Constraints:** Remind the Executor of Archetype 1 specifics relevant to the task (e.g., `@tailwindcss/vite` with `@theme`—no `tailwind.config.js`; `recharts@^3`; `@radix-ui/react-dialog`; `base: '/finerra/'`).
 3. **Concrete Acceptance Criteria:** Exact edge cases to test (e.g., `2028-01-31 + 1m === 2028-02-29`, unrounded daily/monthly burn summation, `MoM === null` when prior month is `0`).
 4. **Scoped Verification Command:** Exact command the Executor runs before reporting done (`npx vitest run src/engine/dates.test.ts` or full `npm run typecheck && npm test && npm run build`).
 

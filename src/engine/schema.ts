@@ -5,10 +5,10 @@ import {
   type CurrencyCode,
 } from './currency';
 import { isValidISODate } from './dates';
-import type { FinansData } from './types';
+import type { FinerraData } from './types';
 
-export const MAX_FINANS_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
-export const MAX_FINANS_AMOUNT = 1e15;
+export const MAX_FINERRA_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
+export const MAX_FINERRA_AMOUNT = 1e15;
 export const MAX_SNAPSHOT_NOTE_LENGTH = 200;
 
 /**
@@ -48,7 +48,7 @@ const LiquidityTierSchema = z.enum(['full_liquid', 'semi_liquid', 'non_liquid'])
 
 const CurrencyCodeSchema = z.enum(SUPPORTED_CURRENCIES);
 
-const FinansMetaSchema = z.looseObject({
+const FinerraMetaSchema = z.looseObject({
   revision: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER),
   updatedAt: z.string().min(1),
   currency: CurrencyCodeSchema.optional().default(DEFAULT_CURRENCY),
@@ -69,7 +69,7 @@ const SnapshotSchema = z.looseObject({
   id: z.string().min(1),
   accountId: z.string().min(1),
   date: ISODateSchema,
-  balance: z.number().finite().min(0).max(MAX_FINANS_AMOUNT),
+  balance: z.number().finite().min(0).max(MAX_FINERRA_AMOUNT),
   note: SnapshotNoteSchema.optional(),
   notes: z.record(z.string().min(1), SnapshotNoteSchema).optional(),
 });
@@ -79,11 +79,11 @@ const SelfDebtItemSchema = z
     id: z.string().min(1),
     name: z.string().min(1),
     category: z.string().optional(),
-    purchasePrice: z.number().finite().positive().max(MAX_FINANS_AMOUNT),
+    purchasePrice: z.number().finite().positive().max(MAX_FINERRA_AMOUNT),
     boughtDate: ISODateSchema,
     refreshDate: ISODateSchema,
     closedEarlyDate: ISODateSchema.optional(),
-    resalePrice: z.number().finite().min(0).max(MAX_FINANS_AMOUNT).optional(),
+    resalePrice: z.number().finite().min(0).max(MAX_FINERRA_AMOUNT).optional(),
     note: z.string().optional(),
   })
   .refine((item) => item.refreshDate > item.boughtDate, {
@@ -98,20 +98,20 @@ const SelfDebtItemSchema = z
     },
   );
 
-export const FinansDataSchema = z.looseObject({
+export const FinerraDataSchema = z.looseObject({
   schemaVersion: z.literal(1),
-  meta: FinansMetaSchema,
+  meta: FinerraMetaSchema,
   accounts: z.array(AccountSchema),
   snapshots: z.array(SnapshotSchema),
   selfDebtItems: z.array(SelfDebtItemSchema),
 });
 
-export function parseFinansData(input: unknown): FinansData {
-  return FinansDataSchema.parse(stripDangerousKeys(input)) as FinansData;
+export function parseFinerraData(input: unknown): FinerraData {
+  return FinerraDataSchema.parse(stripDangerousKeys(input)) as FinerraData;
 }
 
-export function safeParseFinansData(input: unknown) {
-  return FinansDataSchema.safeParse(stripDangerousKeys(input));
+export function safeParseFinerraData(input: unknown) {
+  return FinerraDataSchema.safeParse(stripDangerousKeys(input));
 }
 
 /**
@@ -119,15 +119,15 @@ export function safeParseFinansData(input: unknown) {
  * enforces the 10 MB byte cap, strips prototype-pollution keys during parse,
  * and validates strictly against the schemaVersion 1 Zod schema.
  */
-export function parseUntrustedFinansJson(
+export function parseUntrustedFinerraJson(
   rawText: string,
   sourceLabel?: string,
-): FinansData {
-  if (rawText.length > MAX_FINANS_FILE_BYTES) {
+): FinerraData {
+  if (rawText.length > MAX_FINERRA_FILE_BYTES) {
     throw new Error('File is too large (maximum size is 10 MB).');
   }
   const byteLength = new TextEncoder().encode(rawText).byteLength;
-  if (byteLength > MAX_FINANS_FILE_BYTES) {
+  if (byteLength > MAX_FINERRA_FILE_BYTES) {
     throw new Error('File is too large (maximum size is 10 MB).');
   }
 
@@ -142,7 +142,7 @@ export function parseUntrustedFinansJson(
     throw new Error(`Invalid JSON${label}: ${detail}`);
   }
 
-  return parseFinansData(parsed);
+  return parseFinerraData(parsed);
 }
 
 /**
@@ -151,8 +151,8 @@ export function parseUntrustedFinansJson(
 export function createEmptyFinanceData(
   nowIso: string = new Date().toISOString(),
   currency: CurrencyCode = DEFAULT_CURRENCY,
-): FinansData {
-  return parseFinansData({
+): FinerraData {
+  return parseFinerraData({
     schemaVersion: 1,
     meta: {
       revision: 1,

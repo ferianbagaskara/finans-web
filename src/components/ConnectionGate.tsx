@@ -15,35 +15,35 @@ import {
 } from '../engine/currency';
 import { createExampleFinanceData } from '../engine/exampleData';
 import { formatLastOpened } from '../lib/format';
-import { downloadFinansJsonBackup } from '../storage/csvExport';
+import { downloadFinerraJsonBackup } from '../storage/csvExport';
 import {
   extractDroppedJsonInput,
-  formatFinansFileError,
+  formatFinerraFileError,
 } from '../storage/fileSystem';
-import { useFinansStore } from '../store/useFinansStore';
+import { useFinerraStore } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
-import { FinansLogo, LogoMark } from './Logo';
+import { FinerraLogo, LogoMark } from './Logo';
 import { SettingsPopover } from './SettingsPopover';
 
 export const ConnectionGate: React.FC = () => {
   const { lang, t } = useI18n();
-  const storageMode = useFinansStore((s) => s.storageMode);
-  const recentFile = useFinansStore((s) => s.recentFile);
-  const bootNotice = useFinansStore((s) => s.bootNotice);
-  const dismissBootNotice = useFinansStore((s) => s.dismissBootNotice);
-  const preservedIncompatibleData = useFinansStore((s) => s.preservedIncompatibleData);
-  const exportPreservedIncompatibleData = useFinansStore(
+  const storageMode = useFinerraStore((s) => s.storageMode);
+  const recentFile = useFinerraStore((s) => s.recentFile);
+  const bootNotice = useFinerraStore((s) => s.bootNotice);
+  const dismissBootNotice = useFinerraStore((s) => s.dismissBootNotice);
+  const preservedIncompatibleData = useFinerraStore((s) => s.preservedIncompatibleData);
+  const exportPreservedIncompatibleData = useFinerraStore(
     (s) => s.exportPreservedIncompatibleData,
   );
-  const discardPreservedIncompatibleData = useFinansStore(
+  const discardPreservedIncompatibleData = useFinerraStore(
     (s) => s.discardPreservedIncompatibleData,
   );
 
-  const continueWithRecentFile = useFinansStore((s) => s.continueWithRecentFile);
-  const openLocalFile = useFinansStore((s) => s.openLocalFile);
-  const openDroppedFile = useFinansStore((s) => s.openDroppedFile);
-  const createNewFile = useFinansStore((s) => s.createNewFile);
-  const pushToast = useFinansStore((s) => s.pushToast);
+  const continueWithRecentFile = useFinerraStore((s) => s.continueWithRecentFile);
+  const openLocalFile = useFinerraStore((s) => s.openLocalFile);
+  const openDroppedFile = useFinerraStore((s) => s.openDroppedFile);
+  const createNewFile = useFinerraStore((s) => s.createNewFile);
+  const pushToast = useFinerraStore((s) => s.pushToast);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const dragDepthRef = useRef(0);
@@ -69,7 +69,7 @@ export const ConnectionGate: React.FC = () => {
     try {
       await continueWithRecentFile();
     } catch (err) {
-      setErrorMessage(formatFinansFileError(err, lang));
+      setErrorMessage(formatFinerraFileError(err, lang));
     } finally {
       setBusyAction(null);
     }
@@ -82,7 +82,7 @@ export const ConnectionGate: React.FC = () => {
       try {
         await openLocalFile();
       } catch (err) {
-        setErrorMessage(formatFinansFileError(err, lang));
+        setErrorMessage(formatFinerraFileError(err, lang));
       } finally {
         setBusyAction(null);
       }
@@ -101,7 +101,7 @@ export const ConnectionGate: React.FC = () => {
     try {
       await openDroppedFile({ kind: 'file', file });
     } catch (err) {
-      setErrorMessage(formatFinansFileError(err, lang));
+      setErrorMessage(formatFinerraFileError(err, lang));
     } finally {
       setBusyAction(null);
     }
@@ -113,7 +113,7 @@ export const ConnectionGate: React.FC = () => {
     try {
       await createNewFile(undefined, newFileCurrency);
     } catch (err) {
-      setErrorMessage(formatFinansFileError(err, lang));
+      setErrorMessage(formatFinerraFileError(err, lang));
     } finally {
       setBusyAction(null);
     }
@@ -122,12 +122,12 @@ export const ConnectionGate: React.FC = () => {
   const handleDownloadExampleData = () => {
     setErrorMessage(null);
     try {
-      downloadFinansJsonBackup(createExampleFinanceData(), {
+      downloadFinerraJsonBackup(createExampleFinanceData(), {
         filename: 'example-finance-data.json',
       });
       pushToast(t.gate.downloadedExampleToast, 'info');
     } catch (err) {
-      setErrorMessage(formatFinansFileError(err, lang));
+      setErrorMessage(formatFinerraFileError(err, lang));
     }
   };
 
@@ -172,7 +172,7 @@ export const ConnectionGate: React.FC = () => {
       }
       await openDroppedFile(dropped);
     } catch (err) {
-      setErrorMessage(formatFinansFileError(err, lang));
+      setErrorMessage(formatFinerraFileError(err, lang));
     } finally {
       setBusyAction(null);
     }
@@ -185,7 +185,7 @@ export const ConnectionGate: React.FC = () => {
       {/* Minimal Top Header */}
       <header className="w-full">
         <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-3 px-4 py-4 md:px-6">
-          <FinansLogo markSize={24} />
+          <FinerraLogo markSize={24} />
           <div className="flex items-center">
             <SettingsPopover showCurrency={false} />
           </div>
@@ -234,7 +234,7 @@ export const ConnectionGate: React.FC = () => {
                         try {
                           exportPreservedIncompatibleData();
                         } catch (err) {
-                          setErrorMessage(formatFinansFileError(err, lang));
+                          setErrorMessage(formatFinerraFileError(err, lang));
                         }
                       }}
                       className="inline-flex min-h-[32px] cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-surface px-3 py-1 text-[12px] font-medium text-ink-primary transition-colors hover:bg-canvas dark:hover:bg-elevated"
@@ -419,7 +419,7 @@ export const ConnectionGate: React.FC = () => {
               <span>{t.gate.privacyGuarantee}</span>
             </div>
             <p className="text-[12px] text-ink-muted">
-              {t.gate.newToFinans}{' '}
+              {t.gate.newToFinerra}{' '}
               <button
                 type="button"
                 onClick={handleDownloadExampleData}

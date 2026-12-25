@@ -8,7 +8,7 @@ import {
 } from './hooks/useKeyboardShortcuts';
 import { registerWindowFocusCheck } from './storage/conflictGuard';
 import { registerBeforeUnloadGuard } from './storage/fallback';
-import { useFinansStore } from './store/useFinansStore';
+import { useFinerraStore } from './store/useFinerraStore';
 
 const AppShell = lazy(() =>
   import('./components/AppShell').then((m) => ({ default: m.AppShell })),
@@ -56,14 +56,14 @@ interface SelfDebtModalState {
 }
 
 export function App() {
-  const isHydrated = useFinansStore((s) => s.isHydrated);
-  const isDocumentOpen = useFinansStore((s) => s.isDocumentOpen);
-  const activeTab = useFinansStore((s) => s.activeTab);
-  const setActiveTab = useFinansStore((s) => s.setActiveTab);
-  const togglePrivacyBlur = useFinansStore((s) => s.togglePrivacyBlur);
-  const quickSave = useFinansStore((s) => s.quickSave);
-  const hydrateStorage = useFinansStore((s) => s.hydrateStorage);
-  const checkDiskOnWindowFocus = useFinansStore((s) => s.checkDiskOnWindowFocus);
+  const isHydrated = useFinerraStore((s) => s.isHydrated);
+  const isDocumentOpen = useFinerraStore((s) => s.isDocumentOpen);
+  const activeTab = useFinerraStore((s) => s.activeTab);
+  const setActiveTab = useFinerraStore((s) => s.setActiveTab);
+  const togglePrivacyBlur = useFinerraStore((s) => s.togglePrivacyBlur);
+  const quickSave = useFinerraStore((s) => s.quickSave);
+  const hydrateStorage = useFinerraStore((s) => s.hydrateStorage);
+  const checkDiskOnWindowFocus = useFinerraStore((s) => s.checkDiskOnWindowFocus);
 
   const [bulkUpdateOpen, setBulkUpdateOpen] = useState(false);
   const [dataExportsOpen, setDataExportsOpen] = useState(false);
@@ -81,7 +81,7 @@ export function App() {
     const unsubFocus = registerWindowFocusCheck(async () => {
       await checkDiskOnWindowFocus();
     });
-    const unsubUnload = registerBeforeUnloadGuard(() => useFinansStore.getState().isDirty);
+    const unsubUnload = registerBeforeUnloadGuard(() => useFinerraStore.getState().isDirty);
     return () => {
       unsubFocus();
       unsubUnload();

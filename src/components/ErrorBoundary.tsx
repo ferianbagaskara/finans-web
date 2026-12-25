@@ -3,7 +3,7 @@ import { AlertCircle, RefreshCw, RotateCcw, Trash2 } from 'lucide-react';
 import { en, getTranslations, readStoredLanguage } from '../i18n';
 import {
   recoverAppCacheAndReload,
-  resetFinansBrowserDataAndReload,
+  resetFinerraBrowserDataAndReload,
 } from '../lib/recovery';
 
 interface ErrorBoundaryProps {
@@ -69,7 +69,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     }
     this.setState({ isResettingData: true });
     try {
-      await resetFinansBrowserDataAndReload();
+      await resetFinerraBrowserDataAndReload();
     } finally {
       this.setState({ isResettingData: false, confirmResetArmed: false });
     }

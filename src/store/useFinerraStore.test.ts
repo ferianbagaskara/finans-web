@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { FinansData } from '../engine/types';
+import type { FinerraData } from '../engine/types';
 import { computeWealthSummary } from '../engine/wealth';
 import { SyncConflictError } from '../storage/conflictGuard';
 import {
@@ -11,9 +11,9 @@ import {
 } from '../storage/fileSystem';
 import { markFallbackDirty } from '../storage/fallback';
 import { createMemoryKvStore } from '../storage/kv';
-import { createFinansStore } from './useFinansStore';
+import { createFinerraStore } from './useFinerraStore';
 
-function makeTestData(revision = 1, updatedAt = '2026-12-22T09:00:00.000Z'): FinansData {
+function makeTestData(revision = 1, updatedAt = '2026-12-22T09:00:00.000Z'): FinerraData {
   return {
     schemaVersion: 1,
     meta: { revision, updatedAt, currency: 'IDR' },
@@ -23,7 +23,7 @@ function makeTestData(revision = 1, updatedAt = '2026-12-22T09:00:00.000Z'): Fin
   };
 }
 
-function createMockHandle(initial: FinansData, permission: FilePermissionState = 'granted') {
+function createMockHandle(initial: FinerraData, permission: FilePermissionState = 'granted') {
   let content = JSON.stringify(initial, null, 2);
   let lastModified = 1_700_000_000_000;
   let perm: FilePermissionState = permission;
@@ -63,8 +63,8 @@ function createMockHandle(initial: FinansData, permission: FilePermissionState =
 
   return {
     handle,
-    getDiskData: () => JSON.parse(content) as FinansData,
-    setDiskData: (next: FinansData) => {
+    getDiskData: () => JSON.parse(content) as FinerraData,
+    setDiskData: (next: FinerraData) => {
       content = JSON.stringify(next, null, 2);
       lastModified += 5_000;
     },
@@ -75,9 +75,9 @@ function createMockHandle(initial: FinansData, permission: FilePermissionState =
   };
 }
 
-describe('useFinansStore', () => {
+describe('useFinerraStore', () => {
   it('keeps UI session state separate from persisted data and revision', () => {
-    const store = createFinansStore({
+    const store = createFinerraStore({
       kv: createMemoryKvStore(),
       today: () => '2026-12-22',
       nowIso: () => '2026-12-22T10:00:00.000Z',
@@ -102,7 +102,7 @@ describe('useFinansStore', () => {
 
   it('never auto-loads sample data and exposes recent file metadata without bypassing the gate', async () => {
     const emptyKv = createMemoryKvStore();
-    const freshStore = createFinansStore({ kv: emptyKv, today: () => '2026-12-22' });
+    const freshStore = createFinerraStore({ kv: emptyKv, today: () => '2026-12-22' });
     await freshStore.getState().hydrateStorage();
     expect(freshStore.getState().isHydrated).toBe(true);
     expect(freshStore.getState().isDocumentOpen).toBe(false);
@@ -121,7 +121,7 @@ describe('useFinansStore', () => {
       kv: fallbackKv,
     });
 
-    const fallbackStore = createFinansStore({ kv: fallbackKv, today: () => '2026-12-22' });
+    const fallbackStore = createFinerraStore({ kv: fallbackKv, today: () => '2026-12-22' });
     await fallbackStore.getState().hydrateStorage();
     expect(fallbackStore.getState().isDocumentOpen).toBe(false);
     expect(fallbackStore.getState().recentFile).toEqual({
@@ -154,7 +154,7 @@ describe('useFinansStore', () => {
       showOpenFilePicker: vi.fn(async () => [mockHandle.handle]),
       showSaveFilePicker: vi.fn(async () => mockHandle.handle),
     };
-    const fsStore = createFinansStore({ kv: fsKv, host, today: () => '2026-12-22' });
+    const fsStore = createFinerraStore({ kv: fsKv, host, today: () => '2026-12-22' });
     await fsStore.getState().hydrateStorage();
     expect(fsStore.getState().storageMode).toBe('file_system');
     expect(fsStore.getState().fileConnectionStatus).toBe('needs_permission');
@@ -184,7 +184,7 @@ describe('useFinansStore', () => {
       showOpenFilePicker: vi.fn(async () => [initialMock.handle]),
       showSaveFilePicker: vi.fn(async () => initialMock.handle),
     };
-    const fsStore = createFinansStore({
+    const fsStore = createFinerraStore({
       kv: fsKv,
       host,
       today: () => '2026-12-22',
@@ -203,7 +203,7 @@ describe('useFinansStore', () => {
       selfDebtItems: [],
     });
 
-    const fallbackStore = createFinansStore({
+    const fallbackStore = createFinerraStore({
       kv: createMemoryKvStore(),
       today: () => '2026-12-22',
       nowIso: () => '2026-12-22T12:30:00.000Z',
@@ -215,7 +215,7 @@ describe('useFinansStore', () => {
     expect(fallbackStore.getState().data.accounts).toEqual([]);
 
     // Reject invalid dropped file without opening the gate
-    const gatedStore = createFinansStore({
+    const gatedStore = createFinerraStore({
       kv: createMemoryKvStore(),
       today: () => '2026-12-22',
     });
@@ -227,7 +227,7 @@ describe('useFinansStore', () => {
 
     // Accept valid dropped Chromium handle
     const validMock = createMockHandle(makeTestData(3), 'granted');
-    const dropStore = createFinansStore({
+    const dropStore = createFinerraStore({
       kv: createMemoryKvStore(),
       host,
       today: () => '2026-12-22',
@@ -246,7 +246,7 @@ describe('useFinansStore', () => {
     let clockTick = 0;
     const kv = createMemoryKvStore();
     const downloads: string[] = [];
-    const store = createFinansStore({
+    const store = createFinerraStore({
       kv,
       today: () => '2026-12-22',
       nowIso: () => {
@@ -359,7 +359,7 @@ describe('useFinansStore', () => {
     };
     const downloaded: string[] = [];
 
-    const store = createFinansStore({
+    const store = createFinerraStore({
       kv,
       host,
       today: () => '2026-12-22',
@@ -372,7 +372,7 @@ describe('useFinansStore', () => {
     expect(store.getState().fileConnectionStatus).toBe('connected');
 
     // Simulate another device writing revision 5 externally
-    const externalData: FinansData = {
+    const externalData: FinerraData = {
       ...initial,
       meta: {
         ...initial.meta,
@@ -413,7 +413,7 @@ describe('useFinansStore', () => {
     expect(mock.getDiskData().accounts.some((a) => a.id === 'acc-conflict')).toBe(true);
 
     // Reload from disk adopts external revision 9
-    const rev9: FinansData = {
+    const rev9: FinerraData = {
       ...mock.getDiskData(),
       meta: {
         ...mock.getDiskData().meta,
@@ -435,7 +435,7 @@ describe('useFinansStore', () => {
       showSaveFilePicker: vi.fn(async () => mock.handle),
     };
 
-    const store = createFinansStore({
+    const store = createFinerraStore({
       kv,
       host,
       today: () => '2026-12-22',
@@ -486,7 +486,7 @@ describe('useFinansStore', () => {
 
   it('supports creating files with a chosen currency and changing meta.currency without altering raw numbers', async () => {
     const kv = createMemoryKvStore();
-    const store = createFinansStore({
+    const store = createFinerraStore({
       kv,
       today: () => '2026-12-22',
       nowIso: () => '2026-12-22T14:00:00.000Z',
@@ -530,7 +530,7 @@ describe('useFinansStore', () => {
     };
     const downloadTrigger = vi.fn();
 
-    const connectedStore = createFinansStore({
+    const connectedStore = createFinerraStore({
       kv,
       host,
       today: () => '2026-12-22',
@@ -550,7 +550,7 @@ describe('useFinansStore', () => {
 
     // Fallback dirty mode triggers JSON download and resets isDirty
     const fallbackDownload = vi.fn();
-    const fallbackStore = createFinansStore({
+    const fallbackStore = createFinerraStore({
       kv: createMemoryKvStore(),
       today: () => '2026-12-22',
       nowIso: () => '2026-12-22T15:00:00.000Z',

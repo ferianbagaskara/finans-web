@@ -17,7 +17,7 @@ import {
   formatLiveAmountString,
   parseAmountInput,
 } from '../lib/idrInput';
-import { useFinansStore, type BulkBalanceUpdateEntry } from '../store/useFinansStore';
+import { useFinerraStore, type BulkBalanceUpdateEntry } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
 
 interface BulkUpdateDrawerProps {
@@ -32,12 +32,12 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
   onOpenAddAccount,
 }) => {
   const { lang, t } = useI18n();
-  const accounts = useFinansStore((s) => s.data.accounts);
-  const snapshots = useFinansStore((s) => s.data.snapshots);
-  const currency = useFinansStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
+  const accounts = useFinerraStore((s) => s.data.accounts);
+  const snapshots = useFinerraStore((s) => s.data.snapshots);
+  const currency = useFinerraStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
   const currencySymbol = getCurrencySymbol(currency);
-  const bulkUpdateBalances = useFinansStore((s) => s.bulkUpdateBalances);
-  const pushToast = useFinansStore((s) => s.pushToast);
+  const bulkUpdateBalances = useFinerraStore((s) => s.bulkUpdateBalances);
+  const pushToast = useFinerraStore((s) => s.pushToast);
 
   const [snapshotDate, setSnapshotDate] = useState<string>(() => todayISODate());
   const [drafts, setDrafts] = useState<Record<string, string>>({});

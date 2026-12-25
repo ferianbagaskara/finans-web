@@ -36,7 +36,7 @@ function resolveIdbStore(): UseStore | null {
     return null;
   }
   if (!idbStoreHandle) {
-    idbStoreHandle = createStore('finans-local-db', 'finans-kv');
+    idbStoreHandle = createStore('finerra-local-db', 'finerra-kv');
   }
   return idbStoreHandle;
 }
@@ -49,7 +49,7 @@ function getFallbackMemoryStore(): KeyValueStore {
 }
 
 /**
- * Returns `true` when FINANS's IndexedDB store is available and has not fallen back
+ * Returns `true` when Finerra's IndexedDB store is available and has not fallen back
  * to volatile in-memory storage. Used to gate automatic deployment reloads when edits
  * are pending.
  */

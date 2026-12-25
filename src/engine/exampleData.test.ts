@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { createExampleFinanceData } from './exampleData';
-import { FinansDataSchema } from './schema';
+import { FinerraDataSchema } from './schema';
 import {
   computeSelfDebtHistory,
   evaluateSelfDebtItems,
@@ -15,7 +15,7 @@ describe('createExampleFinanceData', () => {
   it('validates against schemaVersion 1 across standard, month-end, and leap-day anchors', () => {
     for (const anchor of ['2026-12-23', '2026-01-31', '2028-02-29']) {
       const data = createExampleFinanceData(anchor);
-      const parsed = FinansDataSchema.safeParse(data);
+      const parsed = FinerraDataSchema.safeParse(data);
       expect(parsed.success).toBe(true);
       expect(data.schemaVersion).toBe(1);
       expect(data.meta.currency).toBe('IDR');

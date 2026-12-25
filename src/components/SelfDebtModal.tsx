@@ -11,7 +11,7 @@ import {
   formatLiveAmountString,
   parseAmountInput,
 } from '../lib/idrInput';
-import { useFinansStore } from '../store/useFinansStore';
+import { useFinerraStore } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
 import { ConfirmDeleteButton } from './ConfirmDeleteButton';
 
@@ -29,14 +29,14 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
   onOpenChange,
 }) => {
   const { lang, t } = useI18n();
-  const currency = useFinansStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
+  const currency = useFinerraStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
   const currencySymbol = getCurrencySymbol(currency);
-  const createSelfDebtItem = useFinansStore((s) => s.createSelfDebtItem);
-  const updateSelfDebtItem = useFinansStore((s) => s.updateSelfDebtItem);
-  const closeSelfDebtItemEarly = useFinansStore((s) => s.closeSelfDebtItemEarly);
-  const reopenSelfDebt = useFinansStore((s) => s.reopenSelfDebt);
-  const deleteSelfDebtItem = useFinansStore((s) => s.deleteSelfDebtItem);
-  const pushToast = useFinansStore((s) => s.pushToast);
+  const createSelfDebtItem = useFinerraStore((s) => s.createSelfDebtItem);
+  const updateSelfDebtItem = useFinerraStore((s) => s.updateSelfDebtItem);
+  const closeSelfDebtItemEarly = useFinerraStore((s) => s.closeSelfDebtItemEarly);
+  const reopenSelfDebt = useFinerraStore((s) => s.reopenSelfDebt);
+  const deleteSelfDebtItem = useFinerraStore((s) => s.deleteSelfDebtItem);
+  const pushToast = useFinerraStore((s) => s.pushToast);
 
   const isEdit = item !== null;
   const today = todayISODate();

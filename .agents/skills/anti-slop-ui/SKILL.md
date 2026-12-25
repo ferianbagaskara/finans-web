@@ -1,9 +1,9 @@
 ---
 name: anti-slop-ui
-description: Enforces FINANS Soft Modern Consumer anti-slop craft, Tailwind v4 tokens, dark-ink contrast, Recharts v3 chart restraint, and clean Radix Dialog overlays. Use whenever creating, editing, or reviewing React components, CSS, charts, drawers, or UI copy. Do NOT use for src/engine/, src/storage/, or unit tests.
+description: Enforces Finerra Soft Modern Consumer anti-slop craft, Tailwind v4 tokens, dark-ink contrast, Recharts v3 chart restraint, and clean Radix Dialog overlays. Use whenever creating, editing, or reviewing React components, CSS, charts, drawers, or UI copy. Do NOT use for src/engine/, src/storage/, or unit tests.
 ---
 
-# Anti-Slop UI Skill (FINANS — Archetype 1)
+# Anti-Slop UI Skill (Finerra — Archetype 1)
 
 ## 1. Pre-Write Rules
 1. **90 / 8 / 2 Color Budget:**

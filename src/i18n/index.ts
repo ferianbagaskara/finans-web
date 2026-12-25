@@ -4,7 +4,7 @@ import { id } from './id';
 export type Language = 'en' | 'id';
 export type LocaleCode = 'en-US' | 'id-ID';
 
-export const LANG_STORAGE_KEY = 'finans-lang';
+export const LANG_STORAGE_KEY = 'finerra-lang';
 
 export interface LanguageStorageLike {
   getItem: (key: string) => string | null;
@@ -40,7 +40,10 @@ export function readStoredLanguage(
   try {
     const value = target.getItem(LANG_STORAGE_KEY);
     if (value === 'id') return 'id';
-    if (value === 'en' || value === null) return 'en';
+    if (value === 'en') return 'en';
+    if (value === null) {
+      return 'en';
+    }
     try {
       target.removeItem?.(LANG_STORAGE_KEY);
     } catch {

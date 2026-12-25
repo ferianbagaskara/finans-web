@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { FinansTab } from '../store/useFinansStore';
+import type { FinerraTab } from '../store/useFinerraStore';
 
 export interface MinimalTarget {
   tagName?: string;
@@ -46,22 +46,22 @@ export function isEditableTarget(target: EventTarget | null): boolean {
 
 export interface UseKeyboardShortcutsOptions {
   enabled: boolean;
-  activeTab: FinansTab;
-  onSelectTab: (tab: FinansTab) => void;
+  activeTab: FinerraTab;
+  onSelectTab: (tab: FinerraTab) => void;
   onOpenBulkUpdate: () => void;
   onOpenAdd: () => void;
   onTogglePrivacyBlur: () => void;
   onSave?: () => void;
 }
 
-const TAB_KEYS: Record<string, FinansTab> = {
+const TAB_KEYS: Record<string, FinerraTab> = {
   '1': 'overview',
   '2': 'wealth',
   '3': 'self_debt',
   '4': 'insights',
 };
 
-export function resolveAddTargetForTab(tab: FinansTab): 'account' | 'self_debt' {
+export function resolveAddTargetForTab(tab: FinerraTab): 'account' | 'self_debt' {
   return tab === 'self_debt' ? 'self_debt' : 'account';
 }
 

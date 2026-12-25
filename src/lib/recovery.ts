@@ -1,7 +1,10 @@
-export const PRELOAD_RELOAD_STORAGE_KEY = 'finans-preload-reload';
-export const FINANS_BASE_PATH = '/finans-web/';
-export const FINANS_STORAGE_KEY_PREFIXES = ['finans-', 'finans:'] as const;
-export const IDB_DATABASE_NAME = 'finans-local-db';
+export const PRELOAD_RELOAD_STORAGE_KEY = 'finerra-preload-reload';
+export const FINERRA_BASE_PATH = '/finerra/';
+export const FINERRA_STORAGE_KEY_PREFIXES = [
+  'finerra-',
+  'finerra:',
+] as const;
+export const IDB_DATABASE_NAME = 'finerra-local-db';
 
 const IDB_DELETE_TIMEOUT_MS = 1_500;
 
@@ -56,15 +59,15 @@ export interface RecoveryDeps {
   reload?: () => void;
 }
 
-function normalizeBasePath(basePath: string = FINANS_BASE_PATH): string {
+function normalizeBasePath(basePath: string = FINERRA_BASE_PATH): string {
   const withLeading = basePath.startsWith('/') ? basePath : `/${basePath}`;
   return withLeading.endsWith('/') ? withLeading : `${withLeading}/`;
 }
 
 function resolveDefaultBuildId(): string {
   try {
-    return typeof __FINANS_BUILD_ID__ === 'string' && __FINANS_BUILD_ID__.length > 0
-      ? __FINANS_BUILD_ID__
+    return typeof __FINERRA_BUILD_ID__ === 'string' && __FINERRA_BUILD_ID__.length > 0
+      ? __FINERRA_BUILD_ID__
       : 'dev';
   } catch {
     return 'dev';
@@ -90,37 +93,37 @@ function getDefaultScopedStorage(kind: 'localStorage' | 'sessionStorage'): Scope
 }
 
 /**
- * Matches only keys owned by FINANS (`finans-*` or `finans:*`).
+ * Matches only keys owned by Finerra (`finerra-*` or `finerra:*`).
  * Sibling apps on the same GitHub Pages origin (e.g. Gimme) are never touched.
  */
-export function isFinansStorageKey(key: string): boolean {
-  return FINANS_STORAGE_KEY_PREFIXES.some((prefix) => key.startsWith(prefix));
+export function isFinerraStorageKey(key: string): boolean {
+  return FINERRA_STORAGE_KEY_PREFIXES.some((prefix) => key.startsWith(prefix));
 }
 
 /**
- * Matches only Cache Storage entries owned by FINANS (`finans-*`, `/finans-web/`,
- * or `finans-web`). Sibling app caches on the same origin are preserved.
+ * Matches only Cache Storage entries owned by Finerra (`finerra-*`, `/finerra/`,
+ * or `finerra`). Sibling app caches on the same origin are preserved.
  */
-export function isFinansCacheName(
+export function isFinerraCacheName(
   cacheName: string,
-  basePath: string = FINANS_BASE_PATH,
+  basePath: string = FINERRA_BASE_PATH,
 ): boolean {
   const normalizedBase = normalizeBasePath(basePath);
   const baseSegment = normalizedBase.replace(/^\/|\/$/g, '');
   return (
-    cacheName.startsWith('finans-') ||
+    cacheName.startsWith('finerra-') ||
     cacheName.includes(normalizedBase) ||
     (baseSegment.length > 0 && cacheName.includes(baseSegment))
   );
 }
 
 /**
- * Matches only Service Worker registrations scoped to FINANS's subpath on the same origin.
+ * Matches only Service Worker registrations scoped to Finerra's subpath on the same origin.
  */
-export function isFinansServiceWorkerScope(
+export function isFinerraServiceWorkerScope(
   scope: string,
   origin?: string,
-  basePath: string = FINANS_BASE_PATH,
+  basePath: string = FINERRA_BASE_PATH,
 ): boolean {
   const normalizedBase = normalizeBasePath(basePath);
   const normalizedNoSlash = normalizedBase.replace(/\/$/, '');
@@ -142,9 +145,9 @@ export function isFinansServiceWorkerScope(
 }
 
 /**
- * Removes only FINANS-owned keys from a Storage object without calling `.clear()`.
+ * Removes only Finerra-owned keys from a Storage object without calling `.clear()`.
  */
-export function clearFinansStorageKeys(
+export function clearFinerraStorageKeys(
   storage: ScopedStorageLike | null | undefined,
 ): string[] {
   if (!storage) {
@@ -156,7 +159,7 @@ export function clearFinansStorageKeys(
     const total = storage.length;
     for (let i = 0; i < total; i += 1) {
       const key = storage.key(i);
-      if (key !== null && isFinansStorageKey(key)) {
+      if (key !== null && isFinerraStorageKey(key)) {
         keysToRemove.push(key);
       }
     }
@@ -170,19 +173,19 @@ export function clearFinansStorageKeys(
       storage.removeItem(key);
       removed.push(key);
     } catch {
-      // Continue removing remaining FINANS keys.
+      // Continue removing remaining Finerra keys.
     }
   }
   return removed;
 }
 
 /**
- * Unregisters only Service Workers whose scope belongs to FINANS.
+ * Unregisters only Service Workers whose scope belongs to Finerra.
  */
-export async function unregisterFinansServiceWorkers(
+export async function unregisterFinerraServiceWorkers(
   sw?: ServiceWorkerContainerLike | null,
   origin?: string,
-  basePath: string = FINANS_BASE_PATH,
+  basePath: string = FINERRA_BASE_PATH,
 ): Promise<string[]> {
   const container =
     sw !== undefined
@@ -200,7 +203,7 @@ export async function unregisterFinansServiceWorkers(
   try {
     const registrations = await container.getRegistrations();
     const targets = registrations.filter((reg) =>
-      isFinansServiceWorkerScope(reg.scope, origin, basePath),
+      isFinerraServiceWorkerScope(reg.scope, origin, basePath),
     );
     const results = await Promise.allSettled(targets.map((reg) => reg.unregister()));
     results.forEach((result, idx) => {
@@ -215,11 +218,11 @@ export async function unregisterFinansServiceWorkers(
 }
 
 /**
- * Deletes only Cache Storage buckets belonging to FINANS.
+ * Deletes only Cache Storage buckets belonging to Finerra.
  */
-export async function deleteFinansCaches(
+export async function deleteFinerraCaches(
   cacheStorage?: CacheStorageLike | null,
-  basePath: string = FINANS_BASE_PATH,
+  basePath: string = FINERRA_BASE_PATH,
 ): Promise<string[]> {
   const cachesApi =
     cacheStorage !== undefined
@@ -237,7 +240,7 @@ export async function deleteFinansCaches(
   const deleted: string[] = [];
   try {
     const keys = await cachesApi.keys();
-    const targets = keys.filter((key) => isFinansCacheName(key, basePath));
+    const targets = keys.filter((key) => isFinerraCacheName(key, basePath));
     const results = await Promise.allSettled(targets.map((key) => cachesApi.delete(key)));
     results.forEach((result, idx) => {
       if (result.status === 'fulfilled' && result.value && targets[idx]) {
@@ -250,7 +253,7 @@ export async function deleteFinansCaches(
   return deleted;
 }
 
-function deleteFinansIndexedDb(): Promise<void> {
+function deleteFinerraIndexedDb(): Promise<void> {
   if (typeof indexedDB === 'undefined') {
     return Promise.resolve();
   }
@@ -282,24 +285,24 @@ function deleteFinansIndexedDb(): Promise<void> {
 }
 
 /**
- * Normal application-cache recovery: unregisters FINANS's scoped Service Worker,
- * deletes FINANS's Cache Storage buckets, and clears FINANS sessionStorage keys.
+ * Normal application-cache recovery: unregisters Finerra's scoped Service Worker,
+ * deletes Finerra's Cache Storage buckets, and clears Finerra sessionStorage keys.
  * Preserves localStorage preferences, IndexedDB working copies, file handles,
  * incompatible preserved data, disk JSON files, and sibling apps on the same origin.
  */
 export async function recoverAppCache(deps: RecoveryDeps = {}): Promise<void> {
-  const basePath = deps.basePath ?? FINANS_BASE_PATH;
-  await unregisterFinansServiceWorkers(deps.serviceWorker, deps.origin, basePath);
-  await deleteFinansCaches(deps.caches, basePath);
+  const basePath = deps.basePath ?? FINERRA_BASE_PATH;
+  await unregisterFinerraServiceWorkers(deps.serviceWorker, deps.origin, basePath);
+  await deleteFinerraCaches(deps.caches, basePath);
   const sessionStore =
     deps.sessionStorage !== undefined
       ? deps.sessionStorage
       : getDefaultScopedStorage('sessionStorage');
-  clearFinansStorageKeys(sessionStore);
+  clearFinerraStorageKeys(sessionStore);
 }
 
 /**
- * Performs FINANS-scoped application-cache recovery and reloads the page.
+ * Performs Finerra-scoped application-cache recovery and reloads the page.
  */
 export async function recoverAppCacheAndReload(deps: RecoveryDeps = {}): Promise<void> {
   await recoverAppCache(deps);
@@ -311,31 +314,31 @@ export async function recoverAppCacheAndReload(deps: RecoveryDeps = {}): Promise
 }
 
 /**
- * Explicit destructive FINANS browser-data reset: runs scoped cache recovery,
- * removes only FINANS `localStorage` keys, and deletes `finans-local-db` IndexedDB.
+ * Explicit destructive Finerra browser-data reset: runs scoped cache recovery,
+ * removes only Finerra `localStorage` keys, and deletes `finerra-local-db` IndexedDB.
  * Never affects disk `finance-data.json` files or sibling apps sharing this origin.
  */
-export async function resetFinansBrowserData(deps: RecoveryDeps = {}): Promise<void> {
+export async function resetFinerraBrowserData(deps: RecoveryDeps = {}): Promise<void> {
   await recoverAppCache(deps);
   const localStore =
     deps.localStorage !== undefined
       ? deps.localStorage
       : getDefaultScopedStorage('localStorage');
-  clearFinansStorageKeys(localStore);
+  clearFinerraStorageKeys(localStore);
   if (deps.deleteIndexedDb) {
     await deps.deleteIndexedDb();
   } else {
-    await deleteFinansIndexedDb();
+    await deleteFinerraIndexedDb();
   }
 }
 
 /**
- * Performs explicit FINANS browser-data reset and reloads the page.
+ * Performs explicit Finerra browser-data reset and reloads the page.
  */
-export async function resetFinansBrowserDataAndReload(
+export async function resetFinerraBrowserDataAndReload(
   deps: RecoveryDeps = {},
 ): Promise<void> {
-  await resetFinansBrowserData(deps);
+  await resetFinerraBrowserData(deps);
   if (deps.reload) {
     deps.reload();
   } else if (typeof window !== 'undefined') {

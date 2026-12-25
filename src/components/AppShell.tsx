@@ -8,17 +8,17 @@ import {
   TrendingUp,
   Wallet,
 } from 'lucide-react';
-import { useFinansStore, type FinansTab } from '../store/useFinansStore';
+import { useFinerraStore, type FinerraTab } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
 import { ConflictBanner } from './ConflictBanner';
 import { DataExportsModal } from './DataExportsModal';
 import { FileStatusPill } from './FileStatusPill';
 import { FocusRefreshBanner } from './FocusRefreshBanner';
-import { FinansLogo } from './Logo';
+import { FinerraLogo } from './Logo';
 import { SettingsPopover } from './SettingsPopover';
 
 interface NavItem {
-  id: FinansTab;
+  id: FinerraTab;
   label: string;
   icon: React.FC<{ className?: string }>;
 }
@@ -46,10 +46,10 @@ export const AppShell: React.FC<AppShellProps> = ({
   onDataExportsOpenChange,
 }) => {
   const { t } = useI18n();
-  const activeTab = useFinansStore((s) => s.activeTab);
-  const setActiveTab = useFinansStore((s) => s.setActiveTab);
-  const privacyBlur = useFinansStore((s) => s.privacyBlur);
-  const togglePrivacyBlur = useFinansStore((s) => s.togglePrivacyBlur);
+  const activeTab = useFinerraStore((s) => s.activeTab);
+  const setActiveTab = useFinerraStore((s) => s.setActiveTab);
+  const privacyBlur = useFinerraStore((s) => s.privacyBlur);
+  const togglePrivacyBlur = useFinerraStore((s) => s.togglePrivacyBlur);
 
   const [internalFileMenuOpen, setInternalFileMenuOpen] = useState(false);
   const fileMenuOpen = dataExportsOpen ?? internalFileMenuOpen;
@@ -65,7 +65,7 @@ export const AppShell: React.FC<AppShellProps> = ({
         <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-2 px-3 py-3 sm:px-4 md:gap-3 md:px-6 md:py-4">
           {/* Left: Brand Lockup */}
           <div className="flex min-w-0 items-center">
-            <FinansLogo markSize={24} className="shrink-0" />
+            <FinerraLogo markSize={24} className="shrink-0" />
           </div>
 
           {/* Center: Desktop Floating Pill Nav Dock */}

@@ -1,4 +1,4 @@
-# FINANS — Visual Design System (`DESIGN.md`)
+# Finerra — Visual Design System (`DESIGN.md`)
 
 ## 1. Aesthetic Direction: Soft Modern Consumer (Anti-Slop)
 Clean, calm, approachable software craft tailored for Millennials and Gen Z—without corporate banking stiffness or juvenile SaaS clichés.
@@ -52,9 +52,9 @@ Clean, calm, approachable software craft tailored for Millennials and Gen Z—wi
 - Standalone SVG icon (`public/favicon.svg`, `src/components/Logo.tsx`, `viewBox="0 0 64 64"`):
   - Dark slate vertical spine (`#1F2937`) with rounded bottom-right foot.
   - Top bar (`#38BDF8`, widest), middle bar (`#34D399`, medium), bottom bar (`#FDE047`, shortest) — each with rounded top-left and bottom-right corners.
-- Header lockup: `24px` icon + `8px` gap + bold `FINANS` wordmark (`16px`, tracking `0.04em`). No sub-badge.
+- Header lockup: `24px` icon + `8px` gap + bold `Finerra` wordmark (`16px`, tracking `-0.015em`). No sub-badge.
 
 ## 5. Responsive Layout Spec
 - **Desktop (`>= 1024px`, Priority):** `max-w-[1280px]` centered container, `24px` outer padding, `16px–20px` grid gaps, top floating pill nav dock.
 - **Tablet (`768px–1023px`):** 2-column KPI grid, stacked Insights charts, compact top nav.
-- **Mobile (`< 768px`):** Single-column stacked cards, fixed bottom tab bar (`Overview`, `Wealth`, `Self-Debt`, `Insights`), top bar shows `[Logo] FINANS` + privacy eye icon + compact `+` CTA, Self-Debt 7-column table transforms into crisp structured item cards.
+- **Mobile (`< 768px`):** Single-column stacked cards, fixed bottom tab bar (`Overview`, `Wealth`, `Self-Debt`, `Insights`), top bar shows `[Logo] Finerra` + privacy eye icon + compact `+` CTA, Self-Debt 7-column table transforms into crisp structured item cards.

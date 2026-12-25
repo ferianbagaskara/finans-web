@@ -17,7 +17,7 @@ import {
   formatRemainingMonthsLabel,
   formatShortDate,
 } from '../lib/format';
-import { useFinansStore } from '../store/useFinansStore';
+import { useFinerraStore } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
 
 interface SelfDebtPageProps {
@@ -30,10 +30,10 @@ export const SelfDebtPage: React.FC<SelfDebtPageProps> = ({
   onEditPurchase,
 }) => {
   const { lang, t } = useI18n();
-  const selfDebtItems = useFinansStore((s) => s.data.selfDebtItems);
-  const currency = useFinansStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
-  const reopenSelfDebt = useFinansStore((s) => s.reopenSelfDebt);
-  const pushToast = useFinansStore((s) => s.pushToast);
+  const selfDebtItems = useFinerraStore((s) => s.data.selfDebtItems);
+  const currency = useFinerraStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
+  const reopenSelfDebt = useFinerraStore((s) => s.reopenSelfDebt);
+  const pushToast = useFinerraStore((s) => s.pushToast);
 
   const [filter, setFilter] = useState<SelfDebtStatus>('active');
   const [sort, setSort] = useState<SortState<SelfDebtSortKey> | null>(null);

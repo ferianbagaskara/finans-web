@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { FinansData } from '../engine/types';
+import type { FinerraData } from '../engine/types';
 import {
   buildSelfDebtCsv,
   buildSnapshotsCsv,
-  downloadFinansJsonBackup,
+  downloadFinerraJsonBackup,
   downloadSelfDebtCsv,
   downloadSnapshotsCsv,
   encodeCsv,
@@ -25,7 +25,7 @@ describe('csvExport', () => {
   });
 
   it('builds deterministic Snapshots CSV with escaped values and sorted rows', () => {
-    const data: FinansData = {
+    const data: FinerraData = {
       schemaVersion: 1,
       meta: { revision: 1, updatedAt: '2026-12-22T09:00:00.000Z', currency: 'IDR' },
       accounts: [
@@ -72,7 +72,7 @@ describe('csvExport', () => {
   });
 
   it('builds Self-Debt CSV with active, paid_off bonus days, and closed_early realized cost', () => {
-    const data: FinansData = {
+    const data: FinerraData = {
       schemaVersion: 1,
       meta: { revision: 1, updatedAt: '2026-12-22T09:00:00.000Z', currency: 'IDR' },
       accounts: [],
@@ -128,7 +128,7 @@ describe('csvExport', () => {
   });
 
   it('creates proper Blob downloads for JSON backup, Snapshots CSV, and Self-Debt CSV', async () => {
-    const fixture: FinansData = {
+    const fixture: FinerraData = {
       schemaVersion: 1,
       meta: { revision: 1, updatedAt: '2026-12-22T09:00:00.000Z', currency: 'IDR' },
       accounts: [{ id: 'acc-1', name: 'BCA Main', tier: 'full_liquid' }],
@@ -148,7 +148,7 @@ describe('csvExport', () => {
       calls.push({ filename, type: blob.type, size: blob.size });
     };
 
-    const jsonRes = downloadFinansJsonBackup(fixture, {
+    const jsonRes = downloadFinerraJsonBackup(fixture, {
       asOfDate: '2026-12-22',
       downloadTrigger: trigger,
     });
@@ -162,8 +162,8 @@ describe('csvExport', () => {
     });
 
     expect(jsonRes.filename).toBe('finance-data-2026-12-22.json');
-    expect(snapRes.filename).toBe('finans-snapshots-2026-12-22.csv');
-    expect(debtRes.filename).toBe('finans-self-debt-2026-12-22.csv');
+    expect(snapRes.filename).toBe('finerra-snapshots-2026-12-22.csv');
+    expect(debtRes.filename).toBe('finerra-self-debt-2026-12-22.csv');
     expect(calls).toHaveLength(3);
     expect(calls[0]?.type).toContain('application/json');
     expect(calls[1]?.type).toContain('text/csv');
@@ -181,7 +181,7 @@ describe('csvExport', () => {
     expect(escapeCsvCell('  =1+1')).toBe("'  =1+1");
     expect(escapeCsvCell(-500)).toBe('-500');
 
-    const data: FinansData = {
+    const data: FinerraData = {
       schemaVersion: 1,
       meta: { revision: 1, updatedAt: '2026-12-22T09:00:00.000Z', currency: 'IDR' },
       accounts: [{ id: 'acc-1', name: '=HYPERLINK("https://evil.example")', tier: 'full_liquid' }],
@@ -224,7 +224,7 @@ describe('csvExport', () => {
   });
 
   it('exports non-IDR currency code with 2-decimal precision', () => {
-    const usdData: FinansData = {
+    const usdData: FinerraData = {
       schemaVersion: 1,
       meta: { revision: 1, updatedAt: '2026-12-22T09:00:00.000Z', currency: 'USD' },
       accounts: [{ id: 'acc-1', name: 'Checking', tier: 'full_liquid' }],

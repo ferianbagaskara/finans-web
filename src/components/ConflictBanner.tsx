@@ -1,16 +1,16 @@
 import React, { useState } from 'react';
 import { AlertTriangle, Download, RefreshCw, Save } from 'lucide-react';
-import { useFinansStore } from '../store/useFinansStore';
+import { useFinerraStore } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
 
 export const ConflictBanner: React.FC = () => {
   const { t } = useI18n();
-  const conflict = useFinansStore((s) => s.conflict);
-  const fileName = useFinansStore((s) => s.fileName);
-  const downloadConflictLocalBackup = useFinansStore((s) => s.downloadConflictLocalBackup);
-  const reloadFromDisk = useFinansStore((s) => s.reloadFromDisk);
-  const overwriteDiskWithLocal = useFinansStore((s) => s.overwriteDiskWithLocal);
-  const pushToast = useFinansStore((s) => s.pushToast);
+  const conflict = useFinerraStore((s) => s.conflict);
+  const fileName = useFinerraStore((s) => s.fileName);
+  const downloadConflictLocalBackup = useFinerraStore((s) => s.downloadConflictLocalBackup);
+  const reloadFromDisk = useFinerraStore((s) => s.reloadFromDisk);
+  const overwriteDiskWithLocal = useFinerraStore((s) => s.overwriteDiskWithLocal);
+  const pushToast = useFinerraStore((s) => s.pushToast);
 
   const [busy, setBusy] = useState<'reload' | 'overwrite' | null>(null);
 

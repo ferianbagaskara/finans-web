@@ -1,21 +1,21 @@
 import {
-  MAX_FINANS_FILE_BYTES,
-  parseFinansData,
-  parseUntrustedFinansJson,
-  safeParseFinansData,
+  MAX_FINERRA_FILE_BYTES,
+  parseFinerraData,
+  parseUntrustedFinerraJson,
+  safeParseFinerraData,
 } from '../engine/schema';
-import type { FinansData } from '../engine/types';
+import type { FinerraData } from '../engine/types';
 import type { MetaSnapshot } from './conflictGuard';
 import {
-  downloadFinansJsonBackup,
+  downloadFinerraJsonBackup,
   triggerBlobDownload,
   type BlobDownloadTrigger,
 } from './csvExport';
-import { DEFAULT_FINANS_FILENAME } from './fileSystem';
+import { DEFAULT_FINERRA_FILENAME } from './fileSystem';
 import { getDefaultKvStore, type KeyValueStore } from './kv';
 
-const FALLBACK_WORKING_COPY_KEY = 'finans:fallback-working-copy:v1';
-export const PRESERVED_INCOMPATIBLE_COPY_KEY = 'finans:preserved-incompatible-copy:v1';
+const FALLBACK_WORKING_COPY_KEY = 'finerra:fallback-working-copy:v1';
+export const PRESERVED_INCOMPATIBLE_COPY_KEY = 'finerra:preserved-incompatible-copy:v1';
 
 export interface PreservedIncompatibleCopy {
   rawRecord: unknown;
@@ -24,7 +24,7 @@ export interface PreservedIncompatibleCopy {
 }
 
 export interface FallbackWorkingCopy {
-  data: FinansData;
+  data: FinerraData;
   isDirty: boolean;
   fileName: string;
   lastSavedAt: string;
@@ -68,7 +68,7 @@ export async function loadFallbackWorkingCopy(
     return null;
   }
 
-  const parsed = safeParseFinansData(record.data);
+  const parsed = safeParseFinerraData(record.data);
   if (!parsed.success) {
     const preserved: PreservedIncompatibleCopy = {
       rawRecord: record,
@@ -85,7 +85,7 @@ export async function loadFallbackWorkingCopy(
     return null;
   }
 
-  const data = parsed.data as FinansData;
+  const data = parsed.data as FinerraData;
   const lastExportedMeta =
     record.lastExportedMeta &&
     typeof record.lastExportedMeta.revision === 'number' &&
@@ -102,7 +102,7 @@ export async function loadFallbackWorkingCopy(
     fileName:
       typeof record.fileName === 'string' && record.fileName.length > 0
         ? record.fileName
-        : DEFAULT_FINANS_FILENAME,
+        : DEFAULT_FINERRA_FILENAME,
     lastSavedAt:
       typeof record.lastSavedAt === 'string' && record.lastSavedAt.length > 0
         ? record.lastSavedAt
@@ -113,7 +113,7 @@ export async function loadFallbackWorkingCopy(
 
 async function saveFallbackWorkingCopy(
   params: {
-    data: FinansData;
+    data: FinerraData;
     isDirty: boolean;
     fileName?: string;
     lastExportedMeta?: MetaSnapshot | null;
@@ -121,11 +121,11 @@ async function saveFallbackWorkingCopy(
   },
   kv: KeyValueStore = getDefaultKvStore(),
 ): Promise<FallbackWorkingCopy> {
-  const validated = parseFinansData(params.data);
+  const validated = parseFinerraData(params.data);
   const record: FallbackWorkingCopy = {
     data: validated,
     isDirty: params.isDirty,
-    fileName: params.fileName ?? DEFAULT_FINANS_FILENAME,
+    fileName: params.fileName ?? DEFAULT_FINERRA_FILENAME,
     lastSavedAt: params.nowIso ?? new Date().toISOString(),
     lastExportedMeta: params.lastExportedMeta ?? null,
   };
@@ -134,7 +134,7 @@ async function saveFallbackWorkingCopy(
 }
 
 export async function markFallbackDirty(
-  data: FinansData,
+  data: FinerraData,
   options?: {
     fileName?: string;
     lastExportedMeta?: MetaSnapshot | null;
@@ -155,14 +155,14 @@ export async function markFallbackDirty(
 }
 
 export async function markFallbackExported(
-  data: FinansData,
+  data: FinerraData,
   options?: {
     fileName?: string;
     nowIso?: string;
     kv?: KeyValueStore;
   },
 ): Promise<FallbackWorkingCopy> {
-  const validated = parseFinansData(data);
+  const validated = parseFinerraData(data);
   return saveFallbackWorkingCopy(
     {
       data: validated,
@@ -224,7 +224,7 @@ export function exportPreservedIncompatibleCopy(
     downloadTrigger?: BlobDownloadTrigger;
   },
 ): { blob: Blob; filename: string; content: string } {
-  const filename = options?.filename ?? 'finans-preserved-data.json';
+  const filename = options?.filename ?? 'finerra-preserved-data.json';
   let content: string;
   try {
     content = `${JSON.stringify(preserved, null, 2)}\n`;
@@ -249,7 +249,7 @@ export function exportPreservedIncompatibleCopy(
  * Parses and validates imported JSON text, persisting it as a clean fallback
  * working copy in IndexedDB (preserving unknown fields).
  */
-export async function importFinansJsonText(
+export async function importFinerraJsonText(
   rawJson: string,
   options?: {
     fileName?: string;
@@ -257,27 +257,27 @@ export async function importFinansJsonText(
     kv?: KeyValueStore;
   },
 ): Promise<FallbackWorkingCopy> {
-  const data = parseUntrustedFinansJson(rawJson, options?.fileName);
+  const data = parseUntrustedFinerraJson(rawJson, options?.fileName);
   return markFallbackExported(data, {
-    fileName: options?.fileName ?? DEFAULT_FINANS_FILENAME,
+    fileName: options?.fileName ?? DEFAULT_FINERRA_FILENAME,
     nowIso: options?.nowIso,
     kv: options?.kv,
   });
 }
 
-export async function importFinansJsonFile(
+export async function importFinerraJsonFile(
   file: Pick<File, 'text' | 'name'> & { size?: number },
   options?: {
     nowIso?: string;
     kv?: KeyValueStore;
   },
 ): Promise<FallbackWorkingCopy> {
-  if (typeof file.size === 'number' && file.size > MAX_FINANS_FILE_BYTES) {
+  if (typeof file.size === 'number' && file.size > MAX_FINERRA_FILE_BYTES) {
     throw new Error('File is too large (maximum size is 10 MB).');
   }
   const text = await file.text();
-  return importFinansJsonText(text, {
-    fileName: file.name || DEFAULT_FINANS_FILENAME,
+  return importFinerraJsonText(text, {
+    fileName: file.name || DEFAULT_FINERRA_FILENAME,
     nowIso: options?.nowIso,
     kv: options?.kv,
   });
@@ -287,8 +287,8 @@ export async function importFinansJsonFile(
  * Downloads an updated `finance-data.json` copy in universal fallback mode
  * and marks the IndexedDB working copy as clean/exported.
  */
-export async function exportFinansJsonFallback(
-  data: FinansData,
+export async function exportFinerraJsonFallback(
+  data: FinerraData,
   options?: {
     fileName?: string;
     nowIso?: string;
@@ -301,8 +301,8 @@ export async function exportFinansJsonFallback(
   content: string;
   workingCopy: FallbackWorkingCopy;
 }> {
-  const targetName = options?.fileName ?? DEFAULT_FINANS_FILENAME;
-  const downloadResult = downloadFinansJsonBackup(data, {
+  const targetName = options?.fileName ?? DEFAULT_FINERRA_FILENAME;
+  const downloadResult = downloadFinerraJsonBackup(data, {
     filename: targetName,
     downloadTrigger: options?.downloadTrigger,
   });

@@ -1,10 +1,10 @@
 import { ZodError } from 'zod';
 import {
-  MAX_FINANS_FILE_BYTES,
-  parseFinansData,
-  parseUntrustedFinansJson,
+  MAX_FINERRA_FILE_BYTES,
+  parseFinerraData,
+  parseUntrustedFinerraJson,
 } from '../engine/schema';
-import type { FinansData } from '../engine/types';
+import type { FinerraData } from '../engine/types';
 import { getTranslations, type Language } from '../i18n';
 import { assertNoWriteConflict, type MetaSnapshot } from './conflictGuard';
 import { getDefaultKvStore, type KeyValueStore } from './kv';
@@ -49,10 +49,10 @@ export interface FilePickerHost {
   }) => Promise<FileHandleLike>;
 }
 
-const FILE_HANDLE_STORAGE_KEY = 'finans:file-handle:v1';
-const FILE_HANDLE_META_STORAGE_KEY = 'finans:file-handle-meta:v1';
-export const PRESERVED_FILE_HANDLE_KEY = 'finans:preserved-file-handle:v1';
-export const DEFAULT_FINANS_FILENAME = 'finance-data.json';
+const FILE_HANDLE_STORAGE_KEY = 'finerra:file-handle:v1';
+const FILE_HANDLE_META_STORAGE_KEY = 'finerra:file-handle-meta:v1';
+export const PRESERVED_FILE_HANDLE_KEY = 'finerra:preserved-file-handle:v1';
+export const DEFAULT_FINERRA_FILENAME = 'finance-data.json';
 
 export interface PersistedFileHandleMeta {
   fileName: string;
@@ -71,7 +71,7 @@ export type DroppedJsonInput =
 
 const JSON_PICKER_TYPES: FilePickerTypeOption[] = [
   {
-    description: 'FINANS JSON Data',
+    description: 'Finerra JSON Data',
     accept: { 'application/json': ['.json'] },
   },
 ];
@@ -97,8 +97,8 @@ function isPickerAbortError(error: unknown): boolean {
   return error instanceof Error && error.name === 'AbortError';
 }
 
-export function serializeFinansData(data: FinansData): string {
-  const validated = parseFinansData(data);
+export function serializeFinerraData(data: FinerraData): string {
+  const validated = parseFinerraData(data);
   return `${JSON.stringify(validated, null, 2)}\n`;
 }
 
@@ -257,18 +257,18 @@ export async function inspectPersistedHandleState(
   };
 }
 
-export async function readFinansDataFromHandle(handle: FileHandleLike): Promise<{
-  data: FinansData;
+export async function readFinerraDataFromHandle(handle: FileHandleLike): Promise<{
+  data: FinerraData;
   lastModified: number;
   fileName: string;
 }> {
   const file = await handle.getFile();
-  if (typeof file.size === 'number' && file.size > MAX_FINANS_FILE_BYTES) {
+  if (typeof file.size === 'number' && file.size > MAX_FINERRA_FILE_BYTES) {
     throw new Error('File is too large (maximum size is 10 MB).');
   }
   const rawText = await file.text();
   const fileName = file.name || handle.name;
-  const data = parseUntrustedFinansJson(rawText, fileName);
+  const data = parseUntrustedFinerraJson(rawText, fileName);
   return {
     data,
     lastModified: file.lastModified,
@@ -280,8 +280,8 @@ export async function readFinansDataFromHandle(handle: FileHandleLike): Promise<
  * Safe read helper for window-focus checks: returns `null` if read permission
  * is not already granted, avoiding unexpected permission prompts.
  */
-export async function readFinansDataIfPermitted(handle: FileHandleLike): Promise<{
-  data: FinansData;
+export async function readFinerraDataIfPermitted(handle: FileHandleLike): Promise<{
+  data: FinerraData;
   lastModified: number;
   fileName: string;
 } | null> {
@@ -289,23 +289,23 @@ export async function readFinansDataIfPermitted(handle: FileHandleLike): Promise
   if (permission !== 'granted') {
     return null;
   }
-  return readFinansDataFromHandle(handle);
+  return readFinerraDataFromHandle(handle);
 }
 
 /**
  * Validates and writes `data` cleanly using `createWritable()`.
  * Aborts the writable stream if writing or closing fails.
  */
-export async function writeRawFinansDataToHandle(
+export async function writeRawFinerraDataToHandle(
   handle: FileHandleLike,
-  data: FinansData,
-): Promise<{ data: FinansData; lastModified: number }> {
+  data: FinerraData,
+): Promise<{ data: FinerraData; lastModified: number }> {
   const permission = await requestFileHandlePermission(handle, 'readwrite');
   if (permission !== 'granted') {
     throw new Error(`Read/write permission is required to save "${handle.name}".`);
   }
 
-  const validated = parseFinansData(data);
+  const validated = parseFinerraData(data);
   const serialized = `${JSON.stringify(validated, null, 2)}\n`;
 
   const writable = await handle.createWritable();
@@ -331,32 +331,32 @@ export async function writeRawFinansDataToHandle(
  * before opening `createWritable()`. Throws `SyncConflictError` without modifying
  * the file if external edits are detected.
  */
-export async function writeFinansDataWithConflictGuard(params: {
+export async function writeFinerraDataWithConflictGuard(params: {
   handle: FileHandleLike;
-  data: FinansData;
+  data: FinerraData;
   expectedMeta: MetaSnapshot | null;
   forceOverwrite?: boolean;
   jitterToleranceMs?: number;
-}): Promise<{ data: FinansData; lastModified: number }> {
+}): Promise<{ data: FinerraData; lastModified: number }> {
   const permission = await requestFileHandlePermission(params.handle, 'readwrite');
   if (permission !== 'granted') {
     throw new Error(`Read/write permission is required to save "${params.handle.name}".`);
   }
 
   if (!params.forceOverwrite && params.expectedMeta !== null) {
-    const disk = await readFinansDataFromHandle(params.handle);
+    const disk = await readFinerraDataFromHandle(params.handle);
     assertNoWriteConflict(params.expectedMeta, disk.data, params.jitterToleranceMs);
   }
 
-  return writeRawFinansDataToHandle(params.handle, params.data);
+  return writeRawFinerraDataToHandle(params.handle, params.data);
 }
 
-export async function pickExistingFinansFile(options?: {
+export async function pickExistingFinerraFile(options?: {
   host?: FilePickerHost;
   kv?: KeyValueStore;
 }): Promise<{
   handle: FileHandleLike;
-  data: FinansData;
+  data: FinerraData;
   lastModified: number;
   fileName: string;
 } | null> {
@@ -383,7 +383,7 @@ export async function pickExistingFinansFile(options?: {
     return null;
   }
 
-  const readResult = await readFinansDataFromHandle(handle);
+  const readResult = await readFinerraDataFromHandle(handle);
   await savePersistedFileHandle(handle, options?.kv);
 
   return {
@@ -392,8 +392,8 @@ export async function pickExistingFinansFile(options?: {
   };
 }
 
-export async function pickSaveFinansFile(
-  initialData: FinansData,
+export async function pickSaveFinerraFile(
+  initialData: FinerraData,
   options?: {
     host?: FilePickerHost;
     kv?: KeyValueStore;
@@ -401,7 +401,7 @@ export async function pickSaveFinansFile(
   },
 ): Promise<{
   handle: FileHandleLike;
-  data: FinansData;
+  data: FinerraData;
   lastModified: number;
   fileName: string;
 } | null> {
@@ -413,7 +413,7 @@ export async function pickSaveFinansFile(
   let handle: FileHandleLike;
   try {
     handle = await host.showSaveFilePicker({
-      suggestedName: options?.suggestedName ?? DEFAULT_FINANS_FILENAME,
+      suggestedName: options?.suggestedName ?? DEFAULT_FINERRA_FILENAME,
       types: JSON_PICKER_TYPES,
     });
   } catch (err) {
@@ -423,14 +423,14 @@ export async function pickSaveFinansFile(
     throw err;
   }
 
-  const writeResult = await writeRawFinansDataToHandle(handle, initialData);
+  const writeResult = await writeRawFinerraDataToHandle(handle, initialData);
   await savePersistedFileHandle(handle, options?.kv);
 
   return {
     handle,
     data: writeResult.data,
     lastModified: writeResult.lastModified,
-    fileName: handle.name || options?.suggestedName || DEFAULT_FINANS_FILENAME,
+    fileName: handle.name || options?.suggestedName || DEFAULT_FINERRA_FILENAME,
   };
 }
 
@@ -494,18 +494,18 @@ export async function openDroppedFileHandle(
   | {
       mode: 'file_system';
       handle: FileHandleLike;
-      data: FinansData;
+      data: FinerraData;
       lastModified: number;
       fileName: string;
     }
   | {
       mode: 'fallback';
       file: File;
-      data: FinansData;
+      data: FinerraData;
       fileName: string;
     }
 > {
-  const readResult = await readFinansDataFromHandle(handle);
+  const readResult = await readFinerraDataFromHandle(handle);
   const permission = await requestFileHandlePermission(handle, 'readwrite');
   if (permission === 'granted') {
     const kv = options?.kv;
@@ -531,7 +531,7 @@ export async function openDroppedFileHandle(
   };
 }
 
-export function formatFinansFileError(error: unknown, lang: Language = 'en'): string {
+export function formatFinerraFileError(error: unknown, lang: Language = 'en'): string {
   const errT = getTranslations(lang).errors;
 
   if (error instanceof ZodError) {

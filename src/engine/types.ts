@@ -15,7 +15,7 @@ export const LIQUIDITY_TIERS: readonly LiquidityTier[] = [
   'non_liquid',
 ] as const;
 
-export interface FinansMeta {
+export interface FinerraMeta {
   revision: number;
   updatedAt: string;
   currency?: CurrencyCode;
@@ -55,9 +55,9 @@ export interface SelfDebtItem {
   [key: string]: unknown;
 }
 
-export interface FinansData {
+export interface FinerraData {
   schemaVersion: 1;
-  meta: FinansMeta;
+  meta: FinerraMeta;
   accounts: Account[];
   snapshots: Snapshot[];
   selfDebtItems: SelfDebtItem[];

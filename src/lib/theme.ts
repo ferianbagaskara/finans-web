@@ -2,7 +2,7 @@ import type { LiquidityTier } from '../engine/types';
 
 export type Theme = 'light' | 'dark';
 
-export const THEME_STORAGE_KEY = 'finans-theme';
+export const THEME_STORAGE_KEY = 'finerra-theme';
 
 export interface ThemeStorageLike {
   getItem: (key: string) => string | null;
@@ -92,7 +92,10 @@ export function readStoredTheme(
   try {
     const value = target.getItem(THEME_STORAGE_KEY);
     if (value === 'dark') return 'dark';
-    if (value === 'light' || value === null) return 'light';
+    if (value === 'light') return 'light';
+    if (value === null) {
+      return 'light';
+    }
     try {
       target.removeItem?.(THEME_STORAGE_KEY);
     } catch {

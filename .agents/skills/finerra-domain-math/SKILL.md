@@ -1,9 +1,9 @@
 ---
-name: finans-domain-math
-description: Provides exact mathematical formulas, date clamping rules, and historical series derivation for FINANS wealth and self-debt calculations. Use whenever implementing or debugging src/engine/*, CSV exports, or Insights trend charts. Do NOT use for pure CSS or layout changes.
+name: finerra-domain-math
+description: Provides exact mathematical formulas, date clamping rules, and historical series derivation for Finerra wealth and self-debt calculations. Use whenever implementing or debugging src/engine/*, CSV exports, or Insights trend charts. Do NOT use for pure CSS or layout changes.
 ---
 
-# FINANS Domain Math Skill
+# Finerra Domain Math Skill
 
 ## 1. Local Calendar Dates (`src/engine/dates.ts`)
 - Represent all stored dates as `YYYY-MM-DD` strings.

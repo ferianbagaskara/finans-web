@@ -1,22 +1,22 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LANG_STORAGE_KEY, readStoredLanguage } from '../i18n';
 import {
-  clearFinansStorageKeys,
-  deleteFinansCaches,
-  isFinansCacheName,
-  isFinansServiceWorkerScope,
-  isFinansStorageKey,
+  clearFinerraStorageKeys,
+  deleteFinerraCaches,
+  isFinerraCacheName,
+  isFinerraServiceWorkerScope,
+  isFinerraStorageKey,
   PRELOAD_RELOAD_STORAGE_KEY,
   recoverAppCache,
   registerPreloadErrorRecovery,
-  resetFinansBrowserData,
-  unregisterFinansServiceWorkers,
+  resetFinerraBrowserData,
+  unregisterFinerraServiceWorkers,
 } from '../lib/recovery';
 import { readStoredTheme, THEME_STORAGE_KEY } from '../lib/theme';
 import {
   canSafelyReloadForDeployment,
-  createFinansStore,
-} from '../store/useFinansStore';
+  createFinerraStore,
+} from '../store/useFinerraStore';
 import {
   loadFallbackWorkingCopy,
   loadPreservedIncompatibleCopy,
@@ -76,55 +76,56 @@ function createFakeEventTarget() {
   };
 }
 
-describe('FINANS-scoped recovery & sibling-app isolation', () => {
-  it('matches only FINANS storage keys, cache names, and SW scopes', () => {
-    expect(isFinansStorageKey('finans-theme')).toBe(true);
-    expect(isFinansStorageKey('finans-lang')).toBe(true);
-    expect(isFinansStorageKey('finans-preload-reload')).toBe(true);
-    expect(isFinansStorageKey('finans:fallback-working-copy:v1')).toBe(true);
-    expect(isFinansStorageKey('gimme-theme')).toBe(false);
-    expect(isFinansStorageKey('gimme-data')).toBe(false);
-    expect(isFinansStorageKey('my-finans-note')).toBe(false);
+describe('Finerra-scoped recovery & sibling-app isolation', () => {
+  it('matches only Finerra storage keys, cache names, and SW scopes', () => {
+    expect(isFinerraStorageKey('finerra-theme')).toBe(true);
+    expect(isFinerraStorageKey('finerra-lang')).toBe(true);
+    expect(isFinerraStorageKey('finerra-preload-reload')).toBe(true);
+    expect(isFinerraStorageKey('finerra:custom')).toBe(true);
+    expect(isFinerraStorageKey('finerra:fallback-working-copy:v1')).toBe(true);
+    expect(isFinerraStorageKey('gimme-theme')).toBe(false);
+    expect(isFinerraStorageKey('gimme-data')).toBe(false);
+    expect(isFinerraStorageKey('my-finerra-note')).toBe(false);
 
-    expect(isFinansCacheName('finans-web-precache-v2-https://ferianbagaskara.github.io/finans-web/')).toBe(true);
-    expect(isFinansCacheName('workbox-precache-v2-https://ferianbagaskara.github.io/finans-web/')).toBe(true);
-    expect(isFinansCacheName('finans-runtime')).toBe(true);
-    expect(isFinansCacheName('gimme-cache-v1')).toBe(false);
-    expect(isFinansCacheName('workbox-precache-v2-https://ferianbagaskara.github.io/gimme/')).toBe(false);
+    expect(isFinerraCacheName('finerra-precache-v2-https://ferianbagaskara.github.io/finerra/')).toBe(true);
+    expect(isFinerraCacheName('workbox-precache-v2-https://ferianbagaskara.github.io/finerra/')).toBe(true);
+    expect(isFinerraCacheName('finerra-runtime')).toBe(true);
+    expect(isFinerraCacheName('gimme-cache-v1')).toBe(false);
+    expect(isFinerraCacheName('workbox-precache-v2-https://ferianbagaskara.github.io/gimme/')).toBe(false);
 
     const origin = 'https://ferianbagaskara.github.io';
-    expect(isFinansServiceWorkerScope(`${origin}/finans-web/`, origin)).toBe(true);
-    expect(isFinansServiceWorkerScope(`${origin}/finans-web`, origin)).toBe(true);
-    expect(isFinansServiceWorkerScope(`${origin}/finans-web/sub/`, origin)).toBe(true);
-    expect(isFinansServiceWorkerScope(`${origin}/gimme/`, origin)).toBe(false);
-    expect(isFinansServiceWorkerScope(`${origin}/`, origin)).toBe(false);
-    expect(isFinansServiceWorkerScope('https://other.example/finans-web/', origin)).toBe(false);
-    expect(isFinansServiceWorkerScope(`${origin}/finans-web-beta/`, origin)).toBe(false);
+    expect(isFinerraServiceWorkerScope(`${origin}/finerra/`, origin)).toBe(true);
+    expect(isFinerraServiceWorkerScope(`${origin}/finerra`, origin)).toBe(true);
+    expect(isFinerraServiceWorkerScope(`${origin}/finerra/sub/`, origin)).toBe(true);
+    expect(isFinerraServiceWorkerScope(`${origin}/gimme/`, origin)).toBe(false);
+    expect(isFinerraServiceWorkerScope(`${origin}/`, origin)).toBe(false);
+    expect(isFinerraServiceWorkerScope('https://other.example/finerra/', origin)).toBe(false);
+    expect(isFinerraServiceWorkerScope(`${origin}/finerra-beta/`, origin)).toBe(false);
   });
 
-  it('keeps Gimme storage, caches, and SW untouched during recoverAppCache and resetFinansBrowserData', async () => {
+  it('keeps Gimme storage, caches, and SW untouched during recoverAppCache and resetFinerraBrowserData', async () => {
     const origin = 'https://ferianbagaskara.github.io';
     const localStorage = createMemoryStorage({
-      'finans-theme': 'dark',
-      'finans-lang': 'id',
+      'finerra-theme': 'dark',
+      'finerra-lang': 'id',
       'gimme-theme': 'light',
       'gimme-data': 'sibling-payload',
     });
     const sessionStorage = createMemoryStorage({
-      'finans-preload-reload': 'build-1',
+      'finerra-preload-reload': 'build-1',
       'gimme-session': 'keep-gimme',
     });
 
-    const finansSw = { scope: `${origin}/finans-web/`, unregister: vi.fn(async () => true) };
+    const finerraSw = { scope: `${origin}/finerra/`, unregister: vi.fn(async () => true) };
     const gimmeSw = { scope: `${origin}/gimme/`, unregister: vi.fn(async () => true) };
     const rootSw = { scope: `${origin}/`, unregister: vi.fn(async () => true) };
     const serviceWorker = {
-      getRegistrations: vi.fn(async () => [finansSw, gimmeSw, rootSw]),
+      getRegistrations: vi.fn(async () => [finerraSw, gimmeSw, rootSw]),
     };
 
     const cacheSet = new Set([
-      'finans-web-precache-v2-https://ferianbagaskara.github.io/finans-web/',
-      'workbox-precache-v2-https://ferianbagaskara.github.io/finans-web/',
+      'finerra-precache-v2-https://ferianbagaskara.github.io/finerra/',
+      'workbox-precache-v2-https://ferianbagaskara.github.io/finerra/',
       'gimme-cache-v1',
       'workbox-precache-v2-https://ferianbagaskara.github.io/gimme/',
     ]);
@@ -145,7 +146,7 @@ describe('FINANS-scoped recovery & sibling-app isolation', () => {
       deleteIndexedDb,
     });
 
-    expect(finansSw.unregister).toHaveBeenCalledTimes(1);
+    expect(finerraSw.unregister).toHaveBeenCalledTimes(1);
     expect(gimmeSw.unregister).not.toHaveBeenCalled();
     expect(rootSw.unregister).not.toHaveBeenCalled();
     expect(Array.from(cacheSet)).toEqual([
@@ -155,15 +156,15 @@ describe('FINANS-scoped recovery & sibling-app isolation', () => {
     expect(sessionStorage.clear).not.toHaveBeenCalled();
     expect(sessionStorage.dump()).toEqual({ 'gimme-session': 'keep-gimme' });
     expect(localStorage.dump()).toEqual({
-      'finans-theme': 'dark',
-      'finans-lang': 'id',
+      'finerra-theme': 'dark',
+      'finerra-lang': 'id',
       'gimme-theme': 'light',
       'gimme-data': 'sibling-payload',
     });
     expect(deleteIndexedDb).not.toHaveBeenCalled();
 
-    // 2. Explicit personal-data reset clears only FINANS localStorage and FINANS IndexedDB
-    await resetFinansBrowserData({
+    // 2. Explicit personal-data reset clears only Finerra localStorage and IndexedDB
+    await resetFinerraBrowserData({
       origin,
       serviceWorker,
       caches,
@@ -181,31 +182,31 @@ describe('FINANS-scoped recovery & sibling-app isolation', () => {
     expect(gimmeSw.unregister).not.toHaveBeenCalled();
   });
 
-  it('helper functions return only removed/unregistered/deleted FINANS entries', async () => {
+  it('helper functions return only removed/unregistered/deleted Finerra entries', async () => {
     const store = createMemoryStorage({
-      'finans-a': '1',
-      'finans:b': '2',
+      'finerra-a': '1',
+      'finerra:b': '2',
       'gimme-c': '3',
     });
-    expect(clearFinansStorageKeys(store)).toEqual(['finans-a', 'finans:b']);
+    expect(clearFinerraStorageKeys(store)).toEqual(['finerra-a', 'finerra:b']);
     expect(store.dump()).toEqual({ 'gimme-c': '3' });
 
-    const unregistered = await unregisterFinansServiceWorkers(
+    const unregistered = await unregisterFinerraServiceWorkers(
       {
         getRegistrations: async () => [
-          { scope: 'https://example.github.io/finans-web/', unregister: async () => true },
+          { scope: 'https://example.github.io/finerra/', unregister: async () => true },
           { scope: 'https://example.github.io/gimme/', unregister: async () => true },
         ],
       },
       'https://example.github.io',
     );
-    expect(unregistered).toEqual(['https://example.github.io/finans-web/']);
+    expect(unregistered).toEqual(['https://example.github.io/finerra/']);
 
-    const deleted = await deleteFinansCaches({
-      keys: async () => ['finans-web-v1', 'gimme-v1'],
+    const deleted = await deleteFinerraCaches({
+      keys: async () => ['finerra-v1', 'gimme-v1'],
       delete: async () => true,
     });
-    expect(deleted).toEqual(['finans-web-v1']);
+    expect(deleted).toEqual(['finerra-v1']);
   });
 });
 
@@ -239,13 +240,13 @@ describe('defensive boot hydration', () => {
       isDirty: true,
       fileName: 'finance-data.json',
     };
-    await kv.set('finans:fallback-working-copy:v1', badRecord);
+    await kv.set('finerra:fallback-working-copy:v1', badRecord);
     await kv.set('other:key', 'preserve');
 
     const onCorrupted = vi.fn();
     expect(await loadFallbackWorkingCopy(kv, { onCorrupted })).toBeNull();
     expect(onCorrupted).toHaveBeenCalledTimes(1);
-    expect(await kv.get('finans:fallback-working-copy:v1')).toBeUndefined();
+    expect(await kv.get('finerra:fallback-working-copy:v1')).toBeUndefined();
     expect(await kv.get('other:key')).toBe('preserve');
 
     const preserved = await loadPreservedIncompatibleCopy(kv);
@@ -253,7 +254,7 @@ describe('defensive boot hydration', () => {
     expect(preserved?.rawRecord).toEqual(badRecord);
 
     const downloadTrigger = vi.fn();
-    const store = createFinansStore({ kv, downloadTrigger });
+    const store = createFinerraStore({ kv, downloadTrigger });
     await store.getState().hydrateStorage();
 
     const state = store.getState();
@@ -265,7 +266,7 @@ describe('defensive boot hydration', () => {
 
     const exported = store.getState().exportPreservedIncompatibleData();
     expect(exported).not.toBeNull();
-    expect(exported?.filename).toBe('finans-preserved-data.json');
+    expect(exported?.filename).toBe('finerra-preserved-data.json');
     expect(exported?.content).toContain('preserve-me');
     expect(downloadTrigger).toHaveBeenCalledTimes(1);
 
@@ -276,7 +277,7 @@ describe('defensive boot hydration', () => {
 
   it('does not delete fallback working copy when preservation write fails', async () => {
     const map = new Map<string, unknown>([
-      ['finans:fallback-working-copy:v1', 'not-even-an-object'],
+      ['finerra:fallback-working-copy:v1', 'not-even-an-object'],
     ]);
     const failingSetKv: KeyValueStore = {
       get: vi.fn(async (key: string) => map.get(key) as never),
@@ -292,12 +293,12 @@ describe('defensive boot hydration', () => {
     expect(await loadFallbackWorkingCopy(failingSetKv, { onCorrupted })).toBeNull();
     expect(onCorrupted).toHaveBeenCalledTimes(1);
     expect(failingSetKv.del).not.toHaveBeenCalled();
-    expect(map.get('finans:fallback-working-copy:v1')).toBe('not-even-an-object');
+    expect(map.get('finerra:fallback-working-copy:v1')).toBe('not-even-an-object');
   });
 
   it('hydrates legacy schemaVersion 1 working copy missing meta.currency with IDR default', async () => {
     const kv = createMemoryKvStore();
-    await kv.set('finans:fallback-working-copy:v1', {
+    await kv.set('finerra:fallback-working-copy:v1', {
       data: {
         schemaVersion: 1,
         meta: { revision: 3, updatedAt: '2026-01-10T00:00:00.000Z' },
@@ -325,8 +326,8 @@ describe('defensive boot hydration', () => {
     };
 
     // Case 1: Invalid non-handle object is preserved before removal
-    await kv.set('finans:file-handle:v1', { name: 'broken.json' });
-    await kv.set('finans:file-handle-meta:v1', {
+    await kv.set('finerra:file-handle:v1', { name: 'broken.json' });
+    await kv.set('finerra:file-handle-meta:v1', {
       fileName: 'broken.json',
       lastOpenedAt: '2026-01-01T00:00:00.000Z',
     });
@@ -336,7 +337,7 @@ describe('defensive boot hydration', () => {
       status: 'none',
     });
     expect(onCorrupted).toHaveBeenCalledTimes(1);
-    expect(await kv.get('finans:file-handle:v1')).toBeUndefined();
+    expect(await kv.get('finerra:file-handle:v1')).toBeUndefined();
     expect(await kv.get(PRESERVED_FILE_HANDLE_KEY)).toMatchObject({
       rawRecord: { name: 'broken.json' },
     });
@@ -351,9 +352,9 @@ describe('defensive boot hydration', () => {
         throw new Error('InvalidStateError');
       }),
     };
-    await kv.set('finans:file-handle:v1', throwingHandle);
+    await kv.set('finerra:file-handle:v1', throwingHandle);
 
-    const store = createFinansStore({ kv, host });
+    const store = createFinerraStore({ kv, host });
     await store.getState().hydrateStorage();
 
     expect(store.getState().isHydrated).toBe(true);
@@ -364,7 +365,7 @@ describe('defensive boot hydration', () => {
       source: 'file_handle',
       fileName: 'finance-data.json',
     });
-    expect(await kv.get('finans:file-handle:v1')).toBe(throwingHandle);
+    expect(await kv.get('finerra:file-handle:v1')).toBe(throwingHandle);
   });
 
   it('surfaces dirty fallback working copy instead of masking it with a persisted file handle', async () => {
@@ -380,7 +381,7 @@ describe('defensive boot hydration', () => {
       showOpenFilePicker: vi.fn(),
       showSaveFilePicker: vi.fn(),
     };
-    await kv.set('finans:file-handle:v1', handle);
+    await kv.set('finerra:file-handle:v1', handle);
     await markFallbackDirty(
       {
         schemaVersion: 1,
@@ -392,7 +393,7 @@ describe('defensive boot hydration', () => {
       { fileName: 'finance-data.json', kv, nowIso: '2026-12-24T10:05:00.000Z' },
     );
 
-    const store = createFinansStore({ kv, host });
+    const store = createFinerraStore({ kv, host });
     await store.getState().hydrateStorage();
 
     expect(store.getState().fileHandle).toBe(handle);
@@ -415,7 +416,7 @@ describe('defensive boot hydration', () => {
       del: vi.fn(async () => {}),
     };
 
-    const store = createFinansStore({ kv: throwingKv });
+    const store = createFinerraStore({ kv: throwingKv });
     await store.getState().hydrateStorage();
 
     expect(store.getState().isHydrated).toBe(true);

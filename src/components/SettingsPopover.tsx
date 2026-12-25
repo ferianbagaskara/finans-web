@@ -5,7 +5,7 @@ import {
   DEFAULT_CURRENCY,
   type CurrencyCode,
 } from '../engine/currency';
-import { useFinansStore } from '../store/useFinansStore';
+import { useFinerraStore } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
 import { useThemeStore } from '../store/useThemeStore';
 
@@ -22,9 +22,9 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
   const theme = useThemeStore((s) => s.theme);
   const setTheme = useThemeStore((s) => s.setTheme);
 
-  const currency = useFinansStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
-  const setCurrency = useFinansStore((s) => s.setCurrency);
-  const pushToast = useFinansStore((s) => s.pushToast);
+  const currency = useFinerraStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
+  const setCurrency = useFinerraStore((s) => s.setCurrency);
+  const pushToast = useFinerraStore((s) => s.pushToast);
 
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);

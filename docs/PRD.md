@@ -1,19 +1,19 @@
-# FINANS — Product Requirements Document (PRD)
+# Finerra — Product Requirements Document (PRD)
 
 ## 1. Purpose & Local-First Web Guarantee
-**FINANS** (`finans-web`) is a 100% client-side, zero-backend, zero-telemetry web application built with desktop priority and responsive support for tablets and mobile devices. It tracks personal wealth across three liquidity tiers alongside cash-purchase "self-debt" payoff tracking in a single chosen currency per file (`IDR`, `USD`, `SGD`, `EUR`, `MYR`, `GBP`, `AUD`, or `JPY`).
+**Finerra** (`finerra`) is a 100% client-side, zero-backend, zero-telemetry web application built with desktop priority and responsive support for tablets and mobile devices. It tracks personal wealth across three liquidity tiers alongside cash-purchase "self-debt" payoff tracking in a single chosen currency per file (`IDR`, `USD`, `SGD`, `EUR`, `MYR`, `GBP`, `AUD`, or `JPY`).
 
 - **Zero backend & zero telemetry:** All computation and persistence run locally in the browser—no accounts, no cloud database, no analytics, and no remote API calls. Bundles `@fontsource/plus-jakarta-sans` (SIL OFL 1.1, weights `400`–`700`), enforces CSP `connect-src 'none'`, and caches static assets via PWA service worker for offline use.
-- **Hosting target:** Static site hosted via GitHub Pages at `https://ferianbagaskara.github.io/finans-web/` (`base: '/finans-web/'` in Vite and PWA manifest).
+- **Hosting target:** Static site hosted via GitHub Pages at `https://ferianbagaskara.github.io/finerra/` (`base: '/finerra/'` in Vite and PWA manifest).
 - **User-owned portable JSON:** Reads and writes a single `finance-data.json` (`schemaVersion: 1`) stored wherever the user chooses (local folder, personal synced folder, or USB flash drive).
 
 ## 2. Brand, Language & Visual System
 - **Brand Mark:** **The Liquidity Stack** — geometric `F` built from a dark slate vertical spine (`#1F2937`) and three stepped horizontal rounded bars descending in length (`#38BDF8` Full Liquid, `#34D399` Semi-Liquid, `#FDE047` Non-Liquid).
-- **Header:** Displays `[Logo] FINANS` only (no "web app" badge), centered floating pill navigation (`Overview`, `Wealth`, `Self-Debt`, `Insights`), subtle file status (`finance-data.json · Local`), and a single Sunny Marigold (`#F5B82E`) primary CTA button.
+- **Header:** Displays `[Logo] Finerra` only (no "web app" badge), centered floating pill navigation (`Overview`, `Wealth`, `Self-Debt`, `Insights`), subtle file status (`finance-data.json · Local`), and a single Sunny Marigold (`#F5B82E`) primary CTA button.
 - **Everyday Copy (No Accounting Jargon):** Never use the words *amortize*, *amortization*, or *amortisasi*. Use **Payoff**, **Counts down automatically every day**, **% paid off**, and **Paid off** (for completed items) in English; **Lunas** and **Berkurang otomatis setiap hari** in Bahasa Indonesia. Summarize remaining self-debt time strictly in **months** (`6.1 mo left`, `< 1 mo left` in English; `Sisa 6,1 bln`, `Sisa < 1 bln` in Bahasa Indonesia), not days.
-- **Brand Catchphrase & Languages (`EN | ID`):** Lightweight client-side switching persisted in `localStorage` (`finans-lang`, default `en`):
+- **Brand Catchphrase & Languages (`EN | ID`):** Lightweight client-side switching persisted in `localStorage` (`finerra-lang`, default `en`):
   - English: **Financial with Luck**
-  - Bahasa Indonesia: **Finansial Tanpa Sial** (preserving `Overview`, `Wealth`, `Self-Debt`, `Insights`, and `Full-Liquid`, `Semi-Liquid`, `Non-Liquid` as-is).
+  - Bahasa Indonesia: **Ga Bikin Sial Finansial** (preserving `Overview`, `Wealth`, `Self-Debt`, `Insights`, and `Full-Liquid`, `Semi-Liquid`, `Non-Liquid` as-is).
 - **Visual System:** **Soft Modern Consumer** (strict anti-slop rules defined in `DESIGN.md`). 90% neutral canvas/surfaces, brighter liquidity colors paired with high-contrast dark text (`#111111`), warm walnut brown for Self-Debt, and Sunny Marigold strictly reserved for primary CTAs.
 - **Formatting (`en-US` / `id-ID` locale-matched, 2-decimal precision):** English uses comma thousands and dot decimals (`Rp 32,500,000.00`, `$1,250.50`, `19.9%`, `Dec 24, 2026`, `Rp 32.3M`); Bahasa Indonesia uses dot thousands and comma decimals (`Rp 32.500.000,00`, `$1.250,50`, `19,9%`, `24 Des 2026`, `Rp 32,3jt`). Optional `meta.currency` defaults to `'IDR'` for backward compatibility; changing it updates only the display symbol with zero FX conversion. Live amount inputs allow up to 2 decimal places while storing plain numbers and `YYYY-MM-DD` dates in `finance-data.json`. Apply `tabular-nums lining-nums` everywhere (no monospace).
 
@@ -40,7 +40,7 @@
      2. **`Active self-debt items`:** Clean vertical bar chart showing the integer count of active self-debt items per month across the selected range.
 
 ## 4. Client-Side File Lifecycle
-- **Strict Document-First Connection Gate (No Sample-Data Preview):** The app never auto-loads sample data on startup. Before entering the 4-tab workspace, users land on a calm, minimal `ConnectionGate` (`[Logo] FINANS` header only) to reconnect a recent file, open an existing `finance-data.json` (picker or drag-and-drop), or create a brand-new empty file via `createEmptyFinanceData()`.
+- **Strict Document-First Connection Gate (No Sample-Data Preview):** The app never auto-loads sample data on startup. Before entering the 4-tab workspace, users land on a calm, minimal `ConnectionGate` (`[Logo] Finerra` header only) to reconnect a recent file, open an existing `finance-data.json` (picker or drag-and-drop), or create a brand-new empty file via `createEmptyFinanceData()`.
 - **Conditional Recent / Reconnect Panel:** Shown only when `IndexedDB` holds a persisted `FileSystemFileHandle` (Desktop Chromium) or a saved browser working copy (fallback browsers), displaying filename, last-opened timestamp, storage label (`Local file` or `Browser working copy` — never fabricating an OS path), and one-click *Continue with this file →*.
 - **Direct Local File Mode (Desktop Chromium — File System Access API):** Connects `finance-data.json` via `showOpenFilePicker` or `showSaveFilePicker` (and attempts `DataTransferItem.getAsFileSystemHandle()` on drop, falling back cleanly to a browser working copy if needed). Handle and metadata persist in `IndexedDB` for revisit reconnection; writes use `FileSystemFileHandle.createWritable()`.
 - **Jitter-Free Conflict Guard & Focus Refresh:** Compares on-disk `meta.revision` and `meta.updatedAt` before saving (ignoring harmless OS/sync timestamp jitter). External modifications raise `SyncConflictError` and show `ConflictBanner` (*Download local copy* or *Reload latest from file*). Window focus checks metadata and shows a quiet non-blocking banner (`Newer file detected · Reload`).

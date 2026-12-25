@@ -1,7 +1,7 @@
-# FINANS — Build Progress
+# Finerra — Build Progress
 
-**Repository:** `ferianbagaskara/finans-web` (`https://ferianbagaskara.github.io/finans-web/`)
-**Current Phase:** Phase 13 — Privacy Mode, Sorting & Snapshot Notes (Complete)
+**Repository:** `ferianbagaskara/finerra` (`https://ferianbagaskara.github.io/finerra/`)
+**Current Phase:** Phase 14 — Rebrand to Finerra (Complete)
 **Stack:** Archetype 1 (React 19 + TS + Vite 6 + Tailwind v4 + Zustand + Recharts v3 + Radix Dialog + Zod + idb-keyval + Vitest)
 **License:** MIT (commercial-safe permissive deps only)
 **Last Updated:** 2026-12-25
@@ -9,7 +9,7 @@
 ## Milestones
 - [x] **Phase 1: Scaffold & Pure Math Engine**
   - [ ] Install & review approved MIT community skills into `.agents/skills/` (`web-design-guidelines`, `vercel-react-best-practices`, `skill-tailwind`, `test-driven-development`, `debugging-and-error-recovery`)
-  - [x] Initialize Vite 6 + React 19 + TS (strict) + `@tailwindcss/vite` (`base: '/finans-web/'`) + Vitest
+  - [x] Initialize Vite 6 + React 19 + TS (strict) + `@tailwindcss/vite` (`base: '/finerra/'`) + Vitest
   - [x] Install `zustand`, `zod`, `idb-keyval`, `recharts@^3`, `@radix-ui/react-dialog`, `@fontsource/plus-jakarta-sans`, `lucide-react`, `vite-plugin-pwa`
   - [x] Implement `src/engine/types.ts` & `src/engine/dates.ts` (EOM & leap-year clamping) + unit tests
   - [x] Implement `src/engine/schema.ts` (`schemaVersion: 1` Zod schema + `createEmptyFinanceData()` factory)
@@ -20,7 +20,7 @@
   - [x] Implement `src/storage/fallback.ts` (`IndexedDB` working copy + JSON import/export + `beforeunload`)
   - [x] Implement `src/storage/conflictGuard.ts` (jitter-free `meta.revision`/`updatedAt` check + focus refresh)
   - [x] Implement `src/storage/csvExport.ts` (Snapshots CSV & Self-Debt CSV)
-  - [x] Wire `src/store/useFinansStore.ts`
+  - [x] Wire `src/store/useFinerraStore.ts`
 - [x] **Phase 3: Brand, Shell & 4 Core Menus**
   - [x] Wire existing `src/components/Logo.tsx`, `public/favicon.svg`, and Tailwind v4 `@theme` tokens (`src/styles/index.css`)
   - [x] Build `AppShell` (desktop floating pill dock, mobile bottom nav, privacy blur `Shift+H`, file status, `ConflictBanner`, `Toast`)
@@ -32,14 +32,14 @@
   - [x] Build `BulkUpdateDrawer` on `@radix-ui/react-dialog` (auto-select, `Enter` next, `Ctrl/Cmd+Enter` save, live delta footer)
   - [x] Build Account CRUD, inline snapshot editor, Self-Debt CRUD (`closed_early` & reopen), and `DataExportsModal` on `@radix-ui/react-dialog` (2-step 5s delete confirm)
   - [x] Wire global keyboard shortcuts (`1`–`4`, `U`, `N`, `Shift+H`, `Esc`) without hijacking text inputs
-  - [x] Configure `vite-plugin-pwa` (`start_url`/`scope`: `/finans-web/`), strict `<meta>` CSP (`connect-src 'none'`), and verify `.github/workflows/deploy.yml`
+  - [x] Configure `vite-plugin-pwa` (`start_url`/`scope`: `/finerra/`), strict `<meta>` CSP (`connect-src 'none'`), and verify `.github/workflows/deploy.yml`
 - [x] **Phase 5: Document-First Connection Gate & Empty States**
   - [x] Removed in-app sample-data preview/loader; added `createEmptyFinanceData()` factory in `src/engine/schema.ts` (test fixtures strictly in `*.test.ts`)
   - [x] Persisted file-handle metadata, drag-and-drop handle/file extraction, and user-facing Zod/JSON error formatting in `src/storage/fileSystem.ts`
-  - [x] Refactored `src/store/useFinansStore.ts` to gate startup on `isDocumentOpen` with `recentFile`, `continueWithRecentFile()`, `openDroppedFile()`, `createNewFile()`, and `closeActiveDocument()`
-  - [x] Rebuilt `src/components/ConnectionGate.tsx` (minimal `[Logo] FINANS` header, conditional `Recent` reconnect panel, two-column dropzone + create grid, single Marigold CTA rule, strict lock footer)
+  - [x] Refactored `src/store/useFinerraStore.ts` to gate startup on `isDocumentOpen` with `recentFile`, `continueWithRecentFile()`, `openDroppedFile()`, `createNewFile()`, and `closeActiveDocument()`
+  - [x] Rebuilt `src/components/ConnectionGate.tsx` (minimal `[Logo] Finerra` header, conditional `Recent` reconnect panel, two-column dropzone + create grid, single Marigold CTA rule, strict lock footer)
   - [x] Added calm empty states across Overview, Wealth, Self-Debt, and Insights charts (plus 1-month single-dot handling and `Close / Switch file` in `DataExportsModal`)
-  - [x] Added dynamic `createExampleFinanceData()` (`src/engine/exampleData.ts` + tests) with client-side test-drive JSON download link and `FINANS · Easy Finance · MIT License` footer in `ConnectionGate.tsx`
+  - [x] Added dynamic `createExampleFinanceData()` (`src/engine/exampleData.ts` + tests) with client-side test-drive JSON download link and `Finerra · Easy Finance · MIT License` footer in `ConnectionGate.tsx`
   - [x] Updated `docs/PRD.md` Section 4 and unit tests across engine, storage, and store
 - [x] **Phase 6: Pre-Release Simplification, Optimization & Security Audit**
   - [x] Moved `PRD.md`, `DESIGN.md`, and `PROGRESS.md` into `docs/` and updated references in `AGENTS.md`, `README.md`, and `.agents/`
@@ -49,30 +49,27 @@
   - [x] Upgraded `zod` to `^4.6.7` (`npm audit --omit=dev`: 0 vulnerabilities), added 10 MB file-size cap + prototype-pollution stripping + numeric bounds in `schema.ts`, hardened CSP, and added CSV formula-injection protection + tests
 - [x] **Phase 7: Light / Dark Mode & UX Polish**
   - [x] Added `+ Add account` Marigold CTA, per-tier `+ Add` triggers, `BulkUpdateDrawer` quick-add sync, and `Self-Debt` header block
-  - [x] Added `src/lib/theme.ts`, `src/store/useThemeStore.ts`, `ThemeToggleButton`, and pre-mount `initTheme()` in `src/main.tsx` (`finans-theme` in `localStorage`, zero inline scripts in `index.html`)
+  - [x] Added `src/lib/theme.ts`, `src/store/useThemeStore.ts`, `ThemeToggleButton`, and pre-mount `initTheme()` in `src/main.tsx` (`finerra-theme` in `localStorage`, zero inline scripts in `index.html`)
   - [x] Configured Tailwind v4 `@custom-variant dark` and `.dark` semantic token overrides in `src/styles/index.css` keeping `#111111` ink on bright fills
-  - [x] Adapted `FinansLogo`, `ConnectionGate`, `AppShell`, banners, toasts, Radix overlays, and all 5 Recharts v3 charts for Light/Dark contrast
+  - [x] Adapted `FinerraLogo`, `ConnectionGate`, `AppShell`, banners, toasts, Radix overlays, and all 5 Recharts v3 charts for Light/Dark contrast
 - [x] **Phase 8: EN / ID Language Switching & Locale Formatting**
-  - [x] Added zero-dependency typed i18n (`src/i18n/{en,id,index}.ts`), `useLanguageStore`, `LanguageToggleButton`, and pre-mount `initLanguage()` (`finans-lang` in `localStorage`)
-  - [x] Replaced `Easy Finance` with `Financial with Luck` (`en`) / `Finansial Tanpa Sial` (`id`); preserved `Overview`, `Wealth`, `Self-Debt`, `Insights`, and `Full-Liquid`, `Semi-Liquid`, `Non-Liquid`
+  - [x] Added zero-dependency typed i18n (`src/i18n/{en,id,index}.ts`), `useLanguageStore`, `LanguageToggleButton`, and pre-mount `initLanguage()` (`finerra-lang` in `localStorage`)
+  - [x] Replaced `Easy Finance` with `Financial with Luck` (`en`) / `Ga Bikin Sial Finansial` (`id`); preserved `Overview`, `Wealth`, `Self-Debt`, `Insights`, and `Full-Liquid`, `Semi-Liquid`, `Non-Liquid`
   - [x] Added `en-US` / `id-ID` locale-matched formatting, `formatRemainingMonthsLabel`, and locale-aware IDR input parsing/live formatting across all drawers/modals/pages
   - [x] Updated `AGENTS.md`, `docs/PRD.md`, `README.md`, and added `src/i18n/i18n.test.ts` + extended format/input tests
 - [x] **Phase 9: Single-Currency-Per-File & 2-Decimal Precision**
   - [x] Added `src/engine/currency.ts` (8 currencies, `roundTo2`); optional `meta.currency` defaulting to `'IDR'` in `schemaVersion: 1`
-  - [x] Updated `selfDebt.ts` to sum unrounded burns and round once to 2 decimals; preserved currency in `conflictGuard.ts` & `useFinansStore.ts`
+  - [x] Updated `selfDebt.ts` to sum unrounded burns and round once to 2 decimals; preserved currency in `conflictGuard.ts` & `useFinerraStore.ts`
   - [x] Added 2-decimal `formatCurrency` & in-progress decimal input helpers; updated CSV exports with `currency` column
   - [x] Added currency selectors in `ConnectionGate` & `DataExportsModal`, width/font polish across KPIs & 7-col table, and synced `README.md` & `docs/PRD.md`
 - [x] **Phase 10: File Status Pill, Gear Settings & Quick Save** — Added `FileStatusPill.tsx`, `SettingsPopover.tsx`, `quickSave()`, global `Ctrl+S`/`Cmd+S` shortcut, unit tests, and `README.md` sync.
 - [x] **Phase 11: Deployment Blank-Screen Hardening** — Workbox `cleanupOutdatedCaches`/`skipWaiting`/`clientsClaim` + scoped `NavigationRoute`, `recovery.ts`, `ErrorBoundary.tsx`, defensive hydration, `bootNotice`.
-- [x] **Phase 12: Scoped Deployment & Startup Recovery Hardening** — Scoped Workbox `cacheId: 'finans-web'`, `__FINANS_BUILD_ID__`, FINANS-only cleanup (`recovery.ts`), `recoverAppCache()` vs 2-step `resetFinansBrowserData()`, `vite:preloadError` retry cap, preserved incompatible IDB records, handle retention on permission loss, and `public/boot-fallback.js`.
-- [x] **Phase 13: Privacy Mode, Sorting & Snapshot Notes**
-  - [x] Hidden charts in Privacy Mode via `PrivacyChartPlaceholder.tsx` (Overview & Insights); kept Liquidity Allocation % unmasked on Wealth & removed amount from bar tooltip when hidden
-  - [x] Updated Overview Active Self-Debt caption to `Monthly burn` / `Beban bulanan`
-  - [x] Added pure TS `src/engine/sorting.ts` + clickable `aria-sort` headers on Wealth (per-tier) and Self-Debt (7 columns + mobile sort bar)
-  - [x] Added optional `notes?: Record<string, string>` (200-char trimmed cap, omitted when empty) in `schema.ts`, latest-snapshot-only `getSnapshotNote()`, `BulkUpdateDrawer` note inputs (date-synced), Wealth `Note` column + mobile note (blurred in Privacy Mode), CSV export + sample notes
+- [x] **Phase 12: Scoped Deployment & Startup Recovery Hardening** — Scoped Workbox cache, build ID define, app-only cleanup (`recovery.ts`), `recoverAppCache()` vs 2-step `resetFinerraBrowserData()`, `vite:preloadError` retry cap, preserved incompatible IDB records, handle retention on permission loss, and `public/boot-fallback.js`.
+- [x] **Phase 13: Privacy Mode, Sorting & Snapshot Notes** — Hidden charts in Privacy Mode via `PrivacyChartPlaceholder.tsx`, Overview burn caption, pure TS `src/engine/sorting.ts` + `aria-sort` headers, optional `notes?: Record<string, string>` (200-char cap) in `schema.ts`, `BulkUpdateDrawer` notes, Wealth `Note` column, and CSV export.
+- [x] **Phase 14: Rebrand to Finerra** — Subpath/PWA/manifest `/finerra/`, Title Case `Finerra` wordmark & copy, `Ga Bikin Sial Finansial` ID catchphrase, zero-legacy `finerra-*` / `finerra-local-db` storage, scoped recovery, and updated docs/tests.
 
 ## Verification Snapshot
 - `npm run typecheck`: pass (`tsc --noEmit`, 0 errors)
-- `npm test`: pass (17 test files, 112 tests passed)
-- `npm run build`: pass (`vite build`, 61 PWA precache entries, 1396.81 KiB, entry `index-F2dRcdNv.js` `119.85 kB` / `34.19 kB` gzip)
-- Preview check: `npm run preview` served `/finans-web/` with HTTP 200 (CSP + `boot-fallback.js` confirmed)
+- `npm test`: pass (17 test files, 114 tests passed)
+- `npm run build`: pass (`vite build`, 61 PWA precache entries, 1397.60 KiB, entry `index-C0F49wh_.js` `120.17 kB` / `34.29 kB` gzip)
+- `dist/` check: `dist/index.html`, `dist/manifest.webmanifest`, and `dist/sw.js` resolve cleanly under `/finerra/` (CSP intact, `prefix:"finerra"`)

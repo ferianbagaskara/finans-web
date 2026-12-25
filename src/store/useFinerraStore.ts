@@ -4,12 +4,12 @@ import { todayISODate } from '../engine/dates';
 import {
   createEmptyFinanceData,
   normalizeSnapshotNote,
-  parseFinansData,
+  parseFinerraData,
 } from '../engine/schema';
 import { closeSelfDebtEarly, reopenSelfDebtItem } from '../engine/selfDebt';
 import type {
   Account,
-  FinansData,
+  FinerraData,
   InsightsRange,
   ISODate,
   LiquidityTier,
@@ -27,7 +27,7 @@ import {
   type MetaSnapshot,
 } from '../storage/conflictGuard';
 import {
-  downloadFinansJsonBackup,
+  downloadFinerraJsonBackup,
   downloadSelfDebtCsv,
   downloadSnapshotsCsv,
   type BlobDownloadTrigger,
@@ -35,10 +35,10 @@ import {
 import {
   clearFallbackWorkingCopy,
   clearPreservedIncompatibleCopy,
-  exportFinansJsonFallback,
+  exportFinerraJsonFallback,
   exportPreservedIncompatibleCopy,
-  importFinansJsonFile,
-  importFinansJsonText,
+  importFinerraJsonFile,
+  importFinerraJsonText,
   loadFallbackWorkingCopy,
   loadPreservedIncompatibleCopy,
   markFallbackDirty,
@@ -47,18 +47,18 @@ import {
 } from '../storage/fallback';
 import {
   clearPersistedFileHandle,
-  DEFAULT_FINANS_FILENAME,
+  DEFAULT_FINERRA_FILENAME,
   inspectPersistedHandleState,
   isFileSystemAccessSupported,
   loadPersistedFileHandleMeta,
   openDroppedFileHandle,
-  pickExistingFinansFile,
-  pickSaveFinansFile,
-  readFinansDataFromHandle,
-  readFinansDataIfPermitted,
+  pickExistingFinerraFile,
+  pickSaveFinerraFile,
+  readFinerraDataFromHandle,
+  readFinerraDataIfPermitted,
   requestFileHandlePermission,
   savePersistedFileHandleMeta,
-  writeFinansDataWithConflictGuard,
+  writeFinerraDataWithConflictGuard,
   type DroppedJsonInput,
   type FileHandleLike,
   type FilePickerHost,
@@ -73,7 +73,7 @@ import { useLanguageStore } from './useLanguageStore';
 
 const toastText = () => getTranslations(useLanguageStore.getState().lang).toasts;
 
-export type FinansTab = 'overview' | 'wealth' | 'self_debt' | 'insights';
+export type FinerraTab = 'overview' | 'wealth' | 'self_debt' | 'insights';
 export type StorageMode = 'file_system' | 'fallback';
 export type FileConnectionStatus = 'disconnected' | 'needs_permission' | 'connected';
 export type RecentFileSource = 'file_handle' | 'fallback_copy';
@@ -98,7 +98,7 @@ export interface ConflictState {
   reason: Exclude<ConflictReason, 'none'>;
   expectedMeta: MetaSnapshot;
   diskMeta: MetaSnapshot;
-  diskData?: FinansData;
+  diskData?: FinerraData;
   detectedAt: string;
 }
 
@@ -157,7 +157,7 @@ export interface UpdateSelfDebtInput {
   note?: string | null;
 }
 
-export interface FinansStoreDeps {
+export interface FinerraStoreDeps {
   kv?: KeyValueStore;
   host?: FilePickerHost;
   today?: () => ISODate;
@@ -167,9 +167,9 @@ export interface FinansStoreDeps {
   downloadTrigger?: BlobDownloadTrigger;
 }
 
-export interface FinansStoreState {
+export interface FinerraStoreState {
   // Persisted domain data
-  data: FinansData;
+  data: FinerraData;
   isDocumentOpen: boolean;
   recentFile: RecentFileSummary | null;
 
@@ -191,13 +191,13 @@ export interface FinansStoreState {
   preservedIncompatibleData: PreservedIncompatibleCopy | null;
 
   // UI session state (never bumps meta.revision or marks isDirty)
-  activeTab: FinansTab;
+  activeTab: FinerraTab;
   insightsRange: InsightsRange;
   privacyBlur: boolean;
   toasts: ToastItem[];
 
   // UI actions
-  setActiveTab: (tab: FinansTab) => void;
+  setActiveTab: (tab: FinerraTab) => void;
   setInsightsRange: (range: InsightsRange) => void;
   togglePrivacyBlur: () => void;
   setPrivacyBlur: (blur: boolean) => void;
@@ -268,7 +268,7 @@ function generateId(prefix: string, nowMs: number): string {
   return `${prefix}-${nowMs.toString(36)}-${random}`;
 }
 
-function toMetaSnapshot(data: FinansData): MetaSnapshot {
+function toMetaSnapshot(data: FinerraData): MetaSnapshot {
   return {
     revision: data.meta.revision,
     updatedAt: data.meta.updatedAt,
@@ -294,7 +294,7 @@ function applyOptionalStringPatch(
  */
 export function canSafelyReloadForDeployment(
   state: Pick<
-    FinansStoreState,
+    FinerraStoreState,
     'isSaving' | 'isDirty' | 'hasUnpersistedEdits' | 'conflict'
   >,
   persistentKv: boolean = isPersistentKvAvailable(),
@@ -308,9 +308,9 @@ export function canSafelyReloadForDeployment(
   return true;
 }
 
-export function createFinansStore(
-  deps: FinansStoreDeps = {},
-): UseBoundStore<StoreApi<FinansStoreState>> {
+export function createFinerraStore(
+  deps: FinerraStoreDeps = {},
+): UseBoundStore<StoreApi<FinerraStoreState>> {
   const resolveKv = () => deps.kv ?? getDefaultKvStore();
   const resolveToday = () => (deps.today ?? todayISODate)();
   const resolveNowIso = () => (deps.nowIso ?? (() => new Date().toISOString()))();
@@ -333,15 +333,15 @@ export function createFinansStore(
 
   const initialData = createEmptyFinanceData(resolveNowIso());
 
-  return create<FinansStoreState>((set, get) => {
+  return create<FinerraStoreState>((set, get) => {
     async function commitMutation<T>(
-      buildNext: (current: FinansData) => { nextData: FinansData; result: T },
+      buildNext: (current: FinerraData) => { nextData: FinerraData; result: T },
     ): Promise<T> {
       return enqueuePersist(async () => {
         const state = get();
         const { nextData: rawNext, result } = buildNext(state.data);
 
-        const stampedData = parseFinansData({
+        const stampedData = parseFinerraData({
           ...rawNext,
           meta: nextMeta(rawNext.meta, resolveNowIso()),
         });
@@ -354,7 +354,7 @@ export function createFinansStore(
         if (shouldWriteToFile && state.fileHandle) {
           set({ isSaving: true });
           try {
-            const writeResult = await writeFinansDataWithConflictGuard({
+            const writeResult = await writeFinerraDataWithConflictGuard({
               handle: state.fileHandle,
               data: stampedData,
               expectedMeta: state.lastSyncedMeta,
@@ -441,7 +441,7 @@ export function createFinansStore(
       storageMode: resolveStorageMode(),
       fileConnectionStatus: 'disconnected',
       fileHandle: null,
-      fileName: DEFAULT_FINANS_FILENAME,
+      fileName: DEFAULT_FINERRA_FILENAME,
       lastSyncedMeta: null,
       isDirty: false,
       hasUnpersistedEdits: false,
@@ -528,7 +528,7 @@ export function createFinansStore(
             if (inspection.status === 'ready' || inspection.status === 'needs_permission') {
               const handleMeta = await loadPersistedFileHandleMeta(kv).catch(() => null);
               const resolvedName =
-                inspection.handle.name || handleMeta?.fileName || DEFAULT_FINANS_FILENAME;
+                inspection.handle.name || handleMeta?.fileName || DEFAULT_FINERRA_FILENAME;
               const hasDirtyFallback = fallback?.isDirty === true;
 
               set({
@@ -595,7 +595,7 @@ export function createFinansStore(
             storageMode: mode,
             fileConnectionStatus: 'disconnected',
             fileHandle: null,
-            fileName: DEFAULT_FINANS_FILENAME,
+            fileName: DEFAULT_FINERRA_FILENAME,
             data: createEmptyFinanceData(resolveNowIso()),
             lastSyncedMeta: null,
             isDirty: false,
@@ -619,7 +619,7 @@ export function createFinansStore(
             storageMode: mode,
             fileConnectionStatus: 'disconnected',
             fileHandle: null,
-            fileName: DEFAULT_FINANS_FILENAME,
+            fileName: DEFAULT_FINERRA_FILENAME,
             data: createEmptyFinanceData(resolveNowIso()),
             lastSyncedMeta: null,
             isDirty: false,
@@ -677,7 +677,7 @@ export function createFinansStore(
 
       openLocalFile: async () => {
         const kv = resolveKv();
-        const picked = await pickExistingFinansFile({
+        const picked = await pickExistingFinerraFile({
           host: deps.host,
           kv,
         });
@@ -758,7 +758,7 @@ export function createFinansStore(
       },
 
       createNewFile: async (
-        suggestedName = DEFAULT_FINANS_FILENAME,
+        suggestedName = DEFAULT_FINERRA_FILENAME,
         currency: CurrencyCode = DEFAULT_CURRENCY,
       ) => {
         const kv = resolveKv();
@@ -766,7 +766,7 @@ export function createFinansStore(
         const emptyData = createEmptyFinanceData(nowIso, currency);
 
         if (get().storageMode === 'file_system') {
-          const picked = await pickSaveFinansFile(emptyData, {
+          const picked = await pickSaveFinerraFile(emptyData, {
             host: deps.host,
             kv,
             suggestedName,
@@ -839,10 +839,10 @@ export function createFinansStore(
         return true;
       },
 
-      saveAsNewLocalFile: async (suggestedName = DEFAULT_FINANS_FILENAME) => {
+      saveAsNewLocalFile: async (suggestedName = DEFAULT_FINERRA_FILENAME) => {
         const kv = resolveKv();
-        const currentData = parseFinansData(get().data);
-        const picked = await pickSaveFinansFile(currentData, {
+        const currentData = parseFinerraData(get().data);
+        const picked = await pickSaveFinerraFile(currentData, {
           host: deps.host,
           kv,
           suggestedName,
@@ -893,7 +893,7 @@ export function createFinansStore(
           return false;
         }
 
-        const readResult = await readFinansDataFromHandle(handle);
+        const readResult = await readFinerraDataFromHandle(handle);
         const nowIso = resolveNowIso();
         await savePersistedFileHandleMeta(
           { fileName: readResult.fileName, lastOpenedAt: nowIso },
@@ -976,12 +976,12 @@ export function createFinansStore(
         await clearPersistedFileHandle(kv).catch(() => {});
         const workingCopy =
           typeof input === 'string'
-            ? await importFinansJsonText(input, {
-                fileName: get().fileName || DEFAULT_FINANS_FILENAME,
+            ? await importFinerraJsonText(input, {
+                fileName: get().fileName || DEFAULT_FINERRA_FILENAME,
                 nowIso: resolveNowIso(),
                 kv,
               })
-            : await importFinansJsonFile(input, {
+            : await importFinerraJsonFile(input, {
                 nowIso: resolveNowIso(),
                 kv,
               });
@@ -1011,8 +1011,8 @@ export function createFinansStore(
 
       exportFallbackJson: async (filename) => {
         const state = get();
-        const targetName = filename ?? (state.fileName || DEFAULT_FINANS_FILENAME);
-        const exported = await exportFinansJsonFallback(state.data, {
+        const targetName = filename ?? (state.fileName || DEFAULT_FINERRA_FILENAME);
+        const exported = await exportFinerraJsonFallback(state.data, {
           fileName: targetName,
           nowIso: resolveNowIso(),
           kv: resolveKv(),
@@ -1048,8 +1048,8 @@ export function createFinansStore(
           get().pushToast(toastText().savedToFile(state.fileName), 'success');
           return true;
         }
-        const targetName = state.fileName || DEFAULT_FINANS_FILENAME;
-        const exported = await exportFinansJsonFallback(state.data, {
+        const targetName = state.fileName || DEFAULT_FINERRA_FILENAME;
+        const exported = await exportFinerraJsonFallback(state.data, {
           fileName: targetName,
           nowIso: resolveNowIso(),
           kv: resolveKv(),
@@ -1088,7 +1088,7 @@ export function createFinansStore(
         const handle = state.fileHandle;
         const result = await inspectDiskForExternalUpdate({
           readDiskData: async () => {
-            const readResult = await readFinansDataIfPermitted(handle);
+            const readResult = await readFinerraDataIfPermitted(handle);
             return readResult ? readResult.data : null;
           },
           expectedMeta: state.lastSyncedMeta,
@@ -1118,7 +1118,7 @@ export function createFinansStore(
         if (!handle) {
           throw new Error('No local file handle is currently connected.');
         }
-        const readResult = await readFinansDataFromHandle(handle);
+        const readResult = await readFinerraDataFromHandle(handle);
         await clearFallbackWorkingCopy(resolveKv()).catch(() => {});
         set({
           data: readResult.data,
@@ -1159,7 +1159,7 @@ export function createFinansStore(
           }
           const diskBaseRevision = state.conflict?.diskMeta.revision ?? state.data.meta.revision;
           const nextRevision = Math.max(state.data.meta.revision, diskBaseRevision) + 1;
-          const forcedData = parseFinansData({
+          const forcedData = parseFinerraData({
             ...state.data,
             meta: {
               ...state.data.meta,
@@ -1171,7 +1171,7 @@ export function createFinansStore(
 
           set({ isSaving: true });
           try {
-            const writeResult = await writeFinansDataWithConflictGuard({
+            const writeResult = await writeFinerraDataWithConflictGuard({
               handle: state.fileHandle,
               data: forcedData,
               expectedMeta: state.lastSyncedMeta,
@@ -1200,7 +1200,7 @@ export function createFinansStore(
         const state = get();
         const dateStamp = resolveToday();
         const targetName = filename ?? `finance-data-local-backup-${dateStamp}.json`;
-        const result = downloadFinansJsonBackup(state.data, {
+        const result = downloadFinerraJsonBackup(state.data, {
           filename: targetName,
           asOfDate: dateStamp,
           downloadTrigger: deps.downloadTrigger,
@@ -1211,7 +1211,7 @@ export function createFinansStore(
 
       exportJsonBackup: (filename) => {
         const dateStamp = resolveToday();
-        const result = downloadFinansJsonBackup(get().data, {
+        const result = downloadFinerraJsonBackup(get().data, {
           filename,
           asOfDate: dateStamp,
           downloadTrigger: deps.downloadTrigger,
@@ -1536,7 +1536,7 @@ export function createFinansStore(
   });
 }
 
-export const useFinansStore = createFinansStore();
+export const useFinerraStore = createFinerraStore();
 
 // Re-export fallback helper for convenience in Phase 3 AppShell wiring
 export { markFallbackExported };

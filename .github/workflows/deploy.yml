@@ -1,4 +1,4 @@
-name: Deploy FINANS to GitHub Pages
+name: Deploy Finerra to GitHub Pages
 
 on:
   push:

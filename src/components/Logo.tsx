@@ -34,19 +34,19 @@ export const LogoMark: React.FC<LogoMarkProps> = ({
   );
 };
 
-interface FinansLogoProps {
+interface FinerraLogoProps {
   markSize?: number;
   className?: string;
 }
 
-export const FinansLogo: React.FC<FinansLogoProps> = ({
+export const FinerraLogo: React.FC<FinerraLogoProps> = ({
   markSize = 24,
   className = '',
 }) => (
   <span className={`inline-flex items-center gap-2 select-none ${className}`}>
     <LogoMark size={markSize} />
-    <span className="text-[16px] font-bold tracking-[0.04em] text-ink-primary">
-      FINANS
+    <span className="text-[16px] font-bold tracking-[-0.015em] text-ink-primary">
+      Finerra
     </span>
   </span>
 );

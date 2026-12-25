@@ -1,6 +1,6 @@
 export const en = {
   common: {
-    brandName: 'FINANS',
+    brandName: 'Finerra',
     catchphrase: 'Financial with Luck',
     cancel: 'Cancel',
     save: 'Save',
@@ -56,7 +56,7 @@ export const en = {
   },
   gate: {
     title: 'Open or create your finance data file',
-    subtitleBefore: 'FINANS tracks your wealth and self-debt directly on a single ',
+    subtitleBefore: 'Finerra tracks your wealth and self-debt directly on a single ',
     subtitleAfter: ' file stored on your device. Zero servers, zero accounts, 100% private.',
     recent: 'Recent',
     localFile: 'Local file',
@@ -74,14 +74,14 @@ export const en = {
     createNew: 'Create new file',
     invalidDrop: 'Please drop a valid finance-data.json file.',
     privacyGuarantee: "Your file never leaves your device. Strict connect-src 'none' enforced.",
-    newToFinans: 'New to FINANS?',
+    newToFinerra: 'New to Finerra?',
     downloadExample: 'Download example data to test-drive',
     downloadedExampleToast: 'Downloaded example-finance-data.json — drop or open it to test-drive',
     corruptedCacheNotice:
       'Incompatible browser data was preserved safely so you can export it. Your local finance-data.json file on disk is unaffected — open or create a file below.',
     exportPreservedData: 'Export preserved data',
     discardPreservedData: 'Discard',
-    footer: 'FINANS · Financial with Luck · MIT License',
+    footer: 'Finerra · Financial with Luck · MIT License',
   },
   shell: {
     addPurchase: 'Add purchase',
@@ -415,10 +415,10 @@ export const en = {
     savedLocalCopyTo: (fileName: string) => `Saved local copy to ${fileName}`,
     downloadedFile: (fileName: string) => `Downloaded ${fileName}`,
     currencyUpdated: (code: string) => `Currency set to ${code}`,
-    exportedPreservedData: 'Downloaded finans-preserved-data.json',
+    exportedPreservedData: 'Downloaded finerra-preserved-data.json',
   },
   errors: {
-    unsupportedVersion: 'Unsupported file format. Expected a FINANS schemaVersion 1 file.',
+    unsupportedVersion: 'Unsupported file format. Expected a Finerra schemaVersion 1 file.',
     invalidStructure: (message: string) => `Invalid finance-data.json structure: ${message}`,
     schemaValidationFailed: 'Schema validation failed.',
     malformedJson: 'Malformed JSON file. Please choose a valid finance-data.json file.',
@@ -427,7 +427,7 @@ export const en = {
   errorBoundary: {
     title: 'Something went wrong',
     description:
-      'FINANS ran into an unexpected error while rendering this screen. Your local finance-data.json file on disk is safe.',
+      'Finerra ran into an unexpected error while rendering this screen. Your local finance-data.json file on disk is safe.',
     detailsLabel: 'Error details',
     reloadApp: 'Reload app',
     refreshCache: 'Refresh app cache',
@@ -435,11 +435,11 @@ export const en = {
     refreshCacheNote:
       'Refreshes cached app files only — your local finance-data.json, unsaved browser edits, and file links are preserved.',
     advancedResetSummary: 'Need a full browser reset?',
-    resetBrowserData: 'Reset FINANS browser data',
+    resetBrowserData: 'Reset Finerra browser data',
     resettingBrowserData: 'Resetting data…',
-    confirmResetBrowserData: 'Confirm reset FINANS browser data',
+    confirmResetBrowserData: 'Confirm reset Finerra browser data',
     resetBrowserDataWarning:
-      'Clears FINANS browser working copies and settings only. Your local finance-data.json file on disk and other apps on this domain are not affected.',
+      'Clears Finerra browser working copies and settings only. Your local finance-data.json file on disk and other apps on this domain are not affected.',
   },
 } as const;
 

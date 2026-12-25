@@ -9,8 +9,8 @@ import {
   todayISODate,
   toYearMonth,
 } from './dates';
-import { parseFinansData } from './schema';
-import type { Account, FinansData, ISODate, SelfDebtItem, Snapshot } from './types';
+import { parseFinerraData } from './schema';
+import type { Account, FinerraData, ISODate, SelfDebtItem, Snapshot } from './types';
 
 interface AccountBalanceSeriesSpec {
   accountId: string;
@@ -25,7 +25,7 @@ interface AccountBalanceSeriesSpec {
 export function createExampleFinanceData(
   today: ISODate = todayISODate(),
   currency: CurrencyCode = DEFAULT_CURRENCY,
-): FinansData {
+): FinerraData {
   // Validate anchor date strictly as a YYYY-MM-DD calendar string.
   parseISODate(today);
 
@@ -274,7 +274,7 @@ export function createExampleFinanceData(
     },
   ];
 
-  return parseFinansData({
+  return parseFinerraData({
     schemaVersion: 1,
     meta: {
       revision: 1,

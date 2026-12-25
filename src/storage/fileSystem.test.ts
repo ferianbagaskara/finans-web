@@ -1,30 +1,30 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ZodError } from 'zod';
-import type { FinansData } from '../engine/types';
+import type { FinerraData } from '../engine/types';
 import { SyncConflictError } from './conflictGuard';
 import {
   clearPersistedFileHandle,
   extractDroppedJsonInput,
-  formatFinansFileError,
+  formatFinerraFileError,
   inspectPersistedHandleState,
   loadPersistedFileHandle,
   loadPersistedFileHandleMeta,
   openDroppedFileHandle,
-  pickExistingFinansFile,
-  pickSaveFinansFile,
-  readFinansDataFromHandle,
-  readFinansDataIfPermitted,
+  pickExistingFinerraFile,
+  pickSaveFinerraFile,
+  readFinerraDataFromHandle,
+  readFinerraDataIfPermitted,
   savePersistedFileHandle,
   savePersistedFileHandleMeta,
-  writeFinansDataWithConflictGuard,
-  writeRawFinansDataToHandle,
+  writeFinerraDataWithConflictGuard,
+  writeRawFinerraDataToHandle,
   type FileHandleLike,
   type FilePermissionState,
   type FilePickerHost,
 } from './fileSystem';
 import { createMemoryKvStore } from './kv';
 
-function makeTestData(revision = 1, updatedAt = '2026-12-22T09:00:00.000Z'): FinansData {
+function makeTestData(revision = 1, updatedAt = '2026-12-22T09:00:00.000Z'): FinerraData {
   return {
     schemaVersion: 1,
     meta: { revision, updatedAt, currency: 'IDR' },
@@ -145,14 +145,14 @@ describe('fileSystem adapter', () => {
     };
 
     const data = makeTestData();
-    expect(await pickExistingFinansFile({ host, kv })).toBeNull();
-    expect(await pickSaveFinansFile(data, { host, kv })).toBeNull();
+    expect(await pickExistingFinerraFile({ host, kv })).toBeNull();
+    expect(await pickSaveFinerraFile(data, { host, kv })).toBeNull();
     expect(await loadPersistedFileHandle(kv)).toBeNull();
   });
 
   it('picks, reads, and writes finance-data.json while preserving unknown fields', async () => {
     const kv = createMemoryKvStore();
-    const fixture = makeTestData() as FinansData & {
+    const fixture = makeTestData() as FinerraData & {
       futureExt: string;
     };
     fixture.futureExt = 'preserve-me';
@@ -167,7 +167,7 @@ describe('fileSystem adapter', () => {
       showSaveFilePicker: vi.fn(async () => mock.handle),
     };
 
-    const opened = await pickExistingFinansFile({ host, kv });
+    const opened = await pickExistingFinerraFile({ host, kv });
     expect(opened).not.toBeNull();
     expect(opened!.data.futureExt).toBe('preserve-me');
     expect(opened!.data.meta.deviceTag).toBe('macbook-pro');
@@ -181,7 +181,7 @@ describe('fileSystem adapter', () => {
         updatedAt: '2026-12-22T11:00:00.000Z',
       },
     };
-    const saved = await pickSaveFinansFile(updated, { host, kv });
+    const saved = await pickSaveFinerraFile(updated, { host, kv });
     expect(saved).not.toBeNull();
 
     const diskParsed = JSON.parse(mock.getContent()) as Record<string, unknown>;
@@ -202,7 +202,7 @@ describe('fileSystem adapter', () => {
       initialLastModified: 1_900_000_000_000,
     });
 
-    const nextData: FinansData = {
+    const nextData: FinerraData = {
       ...fixture,
       meta: {
         ...fixture.meta,
@@ -211,7 +211,7 @@ describe('fileSystem adapter', () => {
       },
     };
 
-    const result = await writeFinansDataWithConflictGuard({
+    const result = await writeFinerraDataWithConflictGuard({
       handle: mock.handle,
       data: nextData,
       expectedMeta: { revision: 3, updatedAt: '2026-12-22T10:00:00.000Z' },
@@ -229,7 +229,7 @@ describe('fileSystem adapter', () => {
       initialContent: JSON.stringify(fixture),
     });
 
-    const localEdit: FinansData = {
+    const localEdit: FinerraData = {
       ...fixture,
       meta: {
         ...fixture.meta,
@@ -239,7 +239,7 @@ describe('fileSystem adapter', () => {
     };
 
     await expect(
-      writeFinansDataWithConflictGuard({
+      writeFinerraDataWithConflictGuard({
         handle: mock.handle,
         data: localEdit,
         expectedMeta: { revision: 8, updatedAt: '2026-12-22T10:00:00.000Z' },
@@ -250,14 +250,14 @@ describe('fileSystem adapter', () => {
     expect(JSON.parse(mock.getContent()).meta.revision).toBe(10);
   });
 
-  it('returns null on readFinansDataIfPermitted when read permission is not granted', async () => {
+  it('returns null on readFinerraDataIfPermitted when read permission is not granted', async () => {
     const fixture = makeTestData();
     const mock = createMockFileHandle({
       initialContent: JSON.stringify(fixture),
       permission: 'prompt',
     });
 
-    expect(await readFinansDataIfPermitted(mock.handle)).toBeNull();
+    expect(await readFinerraDataIfPermitted(mock.handle)).toBeNull();
     expect(mock.requestPermission).not.toHaveBeenCalled();
   });
 
@@ -268,7 +268,7 @@ describe('fileSystem adapter', () => {
       failWrite: new Error('Disk full'),
     });
 
-    await expect(writeRawFinansDataToHandle(mock.handle, fixture)).rejects.toThrow(
+    await expect(writeRawFinerraDataToHandle(mock.handle, fixture)).rejects.toThrow(
       'Disk full',
     );
     const stream = await mock.createWritable.mock.results[0]?.value;
@@ -386,7 +386,7 @@ describe('fileSystem adapter', () => {
       ZodError,
     );
     expect(
-      formatFinansFileError(
+      formatFinerraFileError(
         new ZodError([
           {
             code: 'invalid_literal',
@@ -397,7 +397,7 @@ describe('fileSystem adapter', () => {
         ]),
       ),
     ).toContain('schemaVersion 1');
-    expect(formatFinansFileError(new Error('Invalid JSON in "x.json": bad'))).toContain(
+    expect(formatFinerraFileError(new Error('Invalid JSON in "x.json": bad'))).toContain(
       'Malformed JSON',
     );
   });
@@ -421,10 +421,10 @@ describe('fileSystem adapter', () => {
       },
     };
 
-    await expect(readFinansDataFromHandle(oversizedHandle)).rejects.toThrow(
+    await expect(readFinerraDataFromHandle(oversizedHandle)).rejects.toThrow(
       /too large/i,
     );
-    expect(formatFinansFileError(new Error('File is too large (maximum size is 10 MB).'))).toContain(
+    expect(formatFinerraFileError(new Error('File is too large (maximum size is 10 MB).'))).toContain(
       '10 MB',
     );
   });

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { FinansData } from '../engine/types';
+import type { FinerraData } from '../engine/types';
 
-function makeTestData(revision = 1, updatedAt = '2026-12-22T09:00:00.000Z'): FinansData {
+function makeTestData(revision = 1, updatedAt = '2026-12-22T09:00:00.000Z'): FinerraData {
   return {
     schemaVersion: 1,
     meta: { revision, updatedAt, currency: 'IDR' },
@@ -21,9 +21,9 @@ function makeTestData(revision = 1, updatedAt = '2026-12-22T09:00:00.000Z'): Fin
 import {
   clearFallbackWorkingCopy,
   createBeforeUnloadHandler,
-  exportFinansJsonFallback,
-  importFinansJsonFile,
-  importFinansJsonText,
+  exportFinerraJsonFallback,
+  importFinerraJsonFile,
+  importFinerraJsonText,
   loadFallbackWorkingCopy,
   markFallbackDirty,
   registerBeforeUnloadGuard,
@@ -40,14 +40,14 @@ describe('fallback adapter', () => {
       meta: { ...raw.meta, revision: 3, customMeta: true },
     };
 
-    const imported = await importFinansJsonText(JSON.stringify(extended), {
-      fileName: 'my-finans.json',
+    const imported = await importFinerraJsonText(JSON.stringify(extended), {
+      fileName: 'my-finerra.json',
       nowIso: '2026-12-22T12:00:00.000Z',
       kv,
     });
 
     expect(imported.isDirty).toBe(false);
-    expect(imported.fileName).toBe('my-finans.json');
+    expect(imported.fileName).toBe('my-finerra.json');
     expect(imported.lastExportedMeta).toEqual({
       revision: 3,
       updatedAt: raw.meta.updatedAt,
@@ -58,7 +58,7 @@ describe('fallback adapter', () => {
     const file = new File([JSON.stringify(extended)], 'mobile-backup.json', {
       type: 'application/json',
     });
-    const importedFromFile = await importFinansJsonFile(file, {
+    const importedFromFile = await importFinerraJsonFile(file, {
       nowIso: '2026-12-22T12:05:00.000Z',
       kv,
     });
@@ -70,11 +70,11 @@ describe('fallback adapter', () => {
     const kv = createMemoryKvStore();
 
     await expect(
-      importFinansJsonText('{not valid json', { kv }),
+      importFinerraJsonText('{not valid json', { kv }),
     ).rejects.toThrow(/Invalid JSON/i);
 
     await expect(
-      importFinansJsonFile(
+      importFinerraJsonFile(
         {
           name: 'oversized.json',
           size: 10 * 1024 * 1024 + 1,
@@ -88,13 +88,13 @@ describe('fallback adapter', () => {
 
     const badVersion = { ...makeTestData(), schemaVersion: 2 };
     await expect(
-      importFinansJsonText(JSON.stringify(badVersion), { kv }),
+      importFinerraJsonText(JSON.stringify(badVersion), { kv }),
     ).rejects.toThrow();
 
     const badFile = new File([JSON.stringify(badVersion)], 'legacy.json', {
       type: 'application/json',
     });
-    await expect(importFinansJsonFile(badFile, { kv })).rejects.toThrow();
+    await expect(importFinerraJsonFile(badFile, { kv })).rejects.toThrow();
     expect(await loadFallbackWorkingCopy(kv)).toBeNull();
   });
 
@@ -124,7 +124,7 @@ describe('fallback adapter', () => {
 
     let downloadedBlob: Blob | null = null;
     let downloadedName = '';
-    const exported = await exportFinansJsonFallback(updatedData, {
+    const exported = await exportFinerraJsonFallback(updatedData, {
       fileName: 'finance-data.json',
       nowIso: '2026-12-22T13:11:00.000Z',
       kv,

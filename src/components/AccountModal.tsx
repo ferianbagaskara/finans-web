@@ -10,7 +10,7 @@ import {
   formatLiveAmountString,
   parseAmountInput,
 } from '../lib/idrInput';
-import { useFinansStore } from '../store/useFinansStore';
+import { useFinerraStore } from '../store/useFinerraStore';
 import { useI18n } from '../store/useLanguageStore';
 import { ConfirmDeleteButton } from './ConfirmDeleteButton';
 
@@ -28,16 +28,16 @@ export const AccountModal: React.FC<AccountModalProps> = ({
   onOpenChange,
 }) => {
   const { lang, t } = useI18n();
-  const snapshots = useFinansStore((s) => s.data.snapshots);
-  const currency = useFinansStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
+  const snapshots = useFinerraStore((s) => s.data.snapshots);
+  const currency = useFinerraStore((s) => s.data.meta.currency ?? DEFAULT_CURRENCY);
   const currencySymbol = getCurrencySymbol(currency);
-  const createAccount = useFinansStore((s) => s.createAccount);
-  const updateAccount = useFinansStore((s) => s.updateAccount);
-  const deleteAccount = useFinansStore((s) => s.deleteAccount);
-  const bulkUpdateBalances = useFinansStore((s) => s.bulkUpdateBalances);
-  const updateSnapshot = useFinansStore((s) => s.updateSnapshot);
-  const deleteSnapshot = useFinansStore((s) => s.deleteSnapshot);
-  const pushToast = useFinansStore((s) => s.pushToast);
+  const createAccount = useFinerraStore((s) => s.createAccount);
+  const updateAccount = useFinerraStore((s) => s.updateAccount);
+  const deleteAccount = useFinerraStore((s) => s.deleteAccount);
+  const bulkUpdateBalances = useFinerraStore((s) => s.bulkUpdateBalances);
+  const updateSnapshot = useFinerraStore((s) => s.updateSnapshot);
+  const deleteSnapshot = useFinerraStore((s) => s.deleteSnapshot);
+  const pushToast = useFinerraStore((s) => s.pushToast);
 
   const isEdit = account !== null;
 

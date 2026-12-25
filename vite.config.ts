@@ -5,12 +5,12 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 const buildId =
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
-    ?.env?.FINANS_BUILD_ID ?? Date.now().toString(36);
+    ?.env?.FINERRA_BUILD_ID ?? Date.now().toString(36);
 
 export default defineConfig({
-  base: '/finans-web/',
+  base: '/finerra/',
   define: {
-    __FINANS_BUILD_ID__: JSON.stringify(buildId),
+    __FINERRA_BUILD_ID__: JSON.stringify(buildId),
   },
   plugins: [
     react(),
@@ -26,35 +26,35 @@ export default defineConfig({
         'pwa-maskable-512x512.png',
       ],
       manifest: {
-        name: 'FINANS',
-        short_name: 'FINANS',
+        name: 'Finerra — Financial with Luck',
+        short_name: 'Finerra',
         description: 'Local-first personal wealth and self-debt tracker.',
-        start_url: '/finans-web/',
-        scope: '/finans-web/',
+        start_url: '/finerra/',
+        scope: '/finerra/',
         display: 'standalone',
         background_color: '#F6F7F9',
         theme_color: '#1F2937',
         icons: [
           {
-            src: '/finans-web/pwa-192x192.png',
+            src: '/finerra/pwa-192x192.png',
             sizes: '192x192',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/finans-web/pwa-512x512.png',
+            src: '/finerra/pwa-512x512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: '/finans-web/pwa-maskable-512x512.png',
+            src: '/finerra/pwa-maskable-512x512.png',
             sizes: '512x512',
             type: 'image/png',
             purpose: 'maskable',
           },
           {
-            src: '/finans-web/favicon.svg',
+            src: '/finerra/favicon.svg',
             sizes: 'any',
             type: 'image/svg+xml',
             purpose: 'any',
@@ -62,13 +62,13 @@ export default defineConfig({
         ],
       },
       workbox: {
-        cacheId: 'finans-web',
+        cacheId: 'finerra',
         globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2}'],
         cleanupOutdatedCaches: true,
         skipWaiting: true,
         clientsClaim: true,
-        navigateFallback: '/finans-web/index.html',
-        navigateFallbackAllowlist: [/^\/finans-web(\/|$)/],
+        navigateFallback: '/finerra/index.html',
+        navigateFallbackAllowlist: [/^\/finerra(\/|$)/],
       },
     }),
   ],
