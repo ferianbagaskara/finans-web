@@ -51,6 +51,7 @@ export interface FilePickerHost {
 
 const FILE_HANDLE_STORAGE_KEY = 'finans:file-handle:v1';
 const FILE_HANDLE_META_STORAGE_KEY = 'finans:file-handle-meta:v1';
+export const PRESERVED_FILE_HANDLE_KEY = 'finans:preserved-file-handle:v1';
 export const DEFAULT_FINANS_FILENAME = 'finance-data.json';
 
 export interface PersistedFileHandleMeta {
@@ -133,8 +134,16 @@ export async function loadPersistedFileHandle(
     return null;
   }
   if (!isValidFileHandleLike(stored)) {
-    await kv.del(FILE_HANDLE_STORAGE_KEY).catch(() => {});
-    await kv.del(FILE_HANDLE_META_STORAGE_KEY).catch(() => {});
+    try {
+      await kv.set(PRESERVED_FILE_HANDLE_KEY, {
+        rawRecord: stored,
+        preservedAt: new Date().toISOString(),
+      });
+      await kv.del(FILE_HANDLE_STORAGE_KEY).catch(() => {});
+      await kv.del(FILE_HANDLE_META_STORAGE_KEY).catch(() => {});
+    } catch {
+      // Do not delete the stored entry if preserving it failed.
+    }
     options?.onCorrupted?.();
     return null;
   }
@@ -229,9 +238,12 @@ export async function inspectPersistedHandleState(
   try {
     permission = await queryFileHandlePermission(handle, 'readwrite');
   } catch {
-    await clearPersistedFileHandle(kv).catch(() => {});
-    options?.onCorrupted?.();
-    return { status: 'none' };
+    // Permission loss or transient InvalidStateError must not delete the saved handle.
+    return {
+      status: 'needs_permission',
+      handle,
+      permission: 'prompt',
+    };
   }
 
   if (permission === 'granted') {

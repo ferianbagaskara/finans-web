@@ -3,14 +3,22 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 
+const buildId =
+  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process
+    ?.env?.FINANS_BUILD_ID ?? Date.now().toString(36);
+
 export default defineConfig({
   base: '/finans-web/',
+  define: {
+    __FINANS_BUILD_ID__: JSON.stringify(buildId),
+  },
   plugins: [
     react(),
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: [
+        'boot-fallback.js',
         'favicon.svg',
         'apple-touch-icon.png',
         'pwa-192x192.png',
@@ -54,6 +62,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        cacheId: 'finans-web',
         globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2}'],
         cleanupOutdatedCaches: true,
         skipWaiting: true,

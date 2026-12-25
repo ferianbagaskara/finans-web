@@ -168,7 +168,7 @@ function buildFinansJsonBackup(data: FinansData): string {
 /**
  * Triggers a pure client-side file download via an ephemeral Blob URL.
  */
-function triggerBlobDownload(blob: Blob, filename: string): void {
+export function triggerBlobDownload(blob: Blob, filename: string): void {
   if (typeof document === 'undefined' || typeof URL.createObjectURL !== 'function') {
     throw new Error('Browser download APIs are unavailable in this environment.');
   }

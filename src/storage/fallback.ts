@@ -6,11 +6,22 @@ import {
 } from '../engine/schema';
 import type { FinansData } from '../engine/types';
 import type { MetaSnapshot } from './conflictGuard';
-import { downloadFinansJsonBackup, type BlobDownloadTrigger } from './csvExport';
+import {
+  downloadFinansJsonBackup,
+  triggerBlobDownload,
+  type BlobDownloadTrigger,
+} from './csvExport';
 import { DEFAULT_FINANS_FILENAME } from './fileSystem';
 import { getDefaultKvStore, type KeyValueStore } from './kv';
 
 const FALLBACK_WORKING_COPY_KEY = 'finans:fallback-working-copy:v1';
+export const PRESERVED_INCOMPATIBLE_COPY_KEY = 'finans:preserved-incompatible-copy:v1';
+
+export interface PreservedIncompatibleCopy {
+  rawRecord: unknown;
+  preservedAt: string;
+  reason: 'invalid_envelope' | 'schema_incompatible';
+}
 
 export interface FallbackWorkingCopy {
   data: FinansData;
@@ -42,14 +53,34 @@ export async function loadFallbackWorkingCopy(
   }
 
   if (typeof record !== 'object' || !('data' in record)) {
-    await kv.del(FALLBACK_WORKING_COPY_KEY).catch(() => {});
+    const preserved: PreservedIncompatibleCopy = {
+      rawRecord: record,
+      preservedAt: new Date().toISOString(),
+      reason: 'invalid_envelope',
+    };
+    try {
+      await kv.set(PRESERVED_INCOMPATIBLE_COPY_KEY, preserved);
+      await kv.del(FALLBACK_WORKING_COPY_KEY).catch(() => {});
+    } catch {
+      // Do not delete the working copy if preserving the raw record failed.
+    }
     options?.onCorrupted?.();
     return null;
   }
 
   const parsed = safeParseFinansData(record.data);
   if (!parsed.success) {
-    await kv.del(FALLBACK_WORKING_COPY_KEY).catch(() => {});
+    const preserved: PreservedIncompatibleCopy = {
+      rawRecord: record,
+      preservedAt: new Date().toISOString(),
+      reason: 'schema_incompatible',
+    };
+    try {
+      await kv.set(PRESERVED_INCOMPATIBLE_COPY_KEY, preserved);
+      await kv.del(FALLBACK_WORKING_COPY_KEY).catch(() => {});
+    } catch {
+      // Do not delete the working copy if preserving the raw record failed.
+    }
     options?.onCorrupted?.();
     return null;
   }
@@ -151,6 +182,67 @@ export async function clearFallbackWorkingCopy(
   kv: KeyValueStore = getDefaultKvStore(),
 ): Promise<void> {
   await kv.del(FALLBACK_WORKING_COPY_KEY);
+}
+
+export async function loadPreservedIncompatibleCopy(
+  kv: KeyValueStore = getDefaultKvStore(),
+): Promise<PreservedIncompatibleCopy | null> {
+  try {
+    const stored = await kv.get<Partial<PreservedIncompatibleCopy>>(
+      PRESERVED_INCOMPATIBLE_COPY_KEY,
+    );
+    if (!stored || typeof stored !== 'object' || !('rawRecord' in stored)) {
+      return null;
+    }
+    const reason =
+      stored.reason === 'invalid_envelope' || stored.reason === 'schema_incompatible'
+        ? stored.reason
+        : 'schema_incompatible';
+    return {
+      rawRecord: stored.rawRecord,
+      preservedAt:
+        typeof stored.preservedAt === 'string' && stored.preservedAt.length > 0
+          ? stored.preservedAt
+          : new Date().toISOString(),
+      reason,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function clearPreservedIncompatibleCopy(
+  kv: KeyValueStore = getDefaultKvStore(),
+): Promise<void> {
+  await kv.del(PRESERVED_INCOMPATIBLE_COPY_KEY);
+}
+
+export function exportPreservedIncompatibleCopy(
+  preserved: PreservedIncompatibleCopy,
+  options?: {
+    filename?: string;
+    downloadTrigger?: BlobDownloadTrigger;
+  },
+): { blob: Blob; filename: string; content: string } {
+  const filename = options?.filename ?? 'finans-preserved-data.json';
+  let content: string;
+  try {
+    content = `${JSON.stringify(preserved, null, 2)}\n`;
+  } catch {
+    content = `${JSON.stringify(
+      {
+        preservedAt: preserved.preservedAt,
+        reason: preserved.reason,
+        rawRecord: String(preserved.rawRecord),
+      },
+      null,
+      2,
+    )}\n`;
+  }
+  const blob = new Blob([content], { type: 'application/json;charset=utf-8' });
+  const trigger = options?.downloadTrigger ?? triggerBlobDownload;
+  trigger(blob, filename);
+  return { blob, filename, content };
 }
 
 /**

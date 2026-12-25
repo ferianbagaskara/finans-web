@@ -73,7 +73,9 @@ export const en = {
     downloadExample: 'Download example data to test-drive',
     downloadedExampleToast: 'Downloaded example-finance-data.json — drop or open it to test-drive',
     corruptedCacheNotice:
-      'Cached browser data was incompatible and has been cleared. Your local finance-data.json file on disk is unaffected — open or create a file below.',
+      'Incompatible browser data was preserved safely so you can export it. Your local finance-data.json file on disk is unaffected — open or create a file below.',
+    exportPreservedData: 'Export preserved data',
+    discardPreservedData: 'Discard',
     footer: 'FINANS · Financial with Luck · MIT License',
   },
   shell: {
@@ -405,6 +407,7 @@ export const en = {
     savedLocalCopyTo: (fileName: string) => `Saved local copy to ${fileName}`,
     downloadedFile: (fileName: string) => `Downloaded ${fileName}`,
     currencyUpdated: (code: string) => `Currency set to ${code}`,
+    exportedPreservedData: 'Downloaded finans-preserved-data.json',
   },
   errors: {
     unsupportedVersion: 'Unsupported file format. Expected a FINANS schemaVersion 1 file.',
@@ -419,10 +422,16 @@ export const en = {
       'FINANS ran into an unexpected error while rendering this screen. Your local finance-data.json file on disk is safe.',
     detailsLabel: 'Error details',
     reloadApp: 'Reload app',
-    resetCache: 'Reset browser cache',
-    resettingCache: 'Resetting cache…',
-    resetCacheNote:
-      'Clears cached app data only — your local finance-data.json file on disk is not affected.',
+    refreshCache: 'Refresh app cache',
+    refreshingCache: 'Refreshing cache…',
+    refreshCacheNote:
+      'Refreshes cached app files only — your local finance-data.json, unsaved browser edits, and file links are preserved.',
+    advancedResetSummary: 'Need a full browser reset?',
+    resetBrowserData: 'Reset FINANS browser data',
+    resettingBrowserData: 'Resetting data…',
+    confirmResetBrowserData: 'Confirm reset FINANS browser data',
+    resetBrowserDataWarning:
+      'Clears FINANS browser working copies and settings only. Your local finance-data.json file on disk and other apps on this domain are not affected.',
   },
 } as const;
 

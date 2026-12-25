@@ -75,7 +75,9 @@ export const id: TranslationDict = {
     downloadExample: 'Unduh contoh data untuk dicoba',
     downloadedExampleToast: 'Berhasil mengunduh example-finance-data.json — lepas atau buka untuk mencoba',
     corruptedCacheNotice:
-      'Data cache browser tidak kompatibel dan telah dibersihkan. File finance-data.json lokal di perangkat Anda tetap aman — buka atau buat file di bawah.',
+      'Data browser yang tidak kompatibel telah disimpan dengan aman agar dapat Anda ekspor. File finance-data.json lokal di perangkat Anda tetap aman — buka atau buat file di bawah.',
+    exportPreservedData: 'Ekspor data tersimpan',
+    discardPreservedData: 'Buang',
     footer: 'FINANS · Finansial Tanpa Sial · Lisensi MIT',
   },
   shell: {
@@ -407,6 +409,7 @@ export const id: TranslationDict = {
     savedLocalCopyTo: (fileName: string) => `Salinan lokal disimpan ke ${fileName}`,
     downloadedFile: (fileName: string) => `Mengunduh ${fileName}`,
     currencyUpdated: (code: string) => `Mata uang diubah ke ${code}`,
+    exportedPreservedData: 'Berhasil mengunduh finans-preserved-data.json',
   },
   errors: {
     unsupportedVersion: 'Format file tidak didukung. Gunakan file FINANS schemaVersion 1.',
@@ -421,9 +424,15 @@ export const id: TranslationDict = {
       'FINANS mengalami kesalahan tak terduga saat memuat halaman ini. File finance-data.json lokal di perangkat Anda tetap aman.',
     detailsLabel: 'Detail kesalahan',
     reloadApp: 'Muat ulang aplikasi',
-    resetCache: 'Reset cache browser',
-    resettingCache: 'Mereset cache…',
-    resetCacheNote:
-      'Hanya menghapus data cache aplikasi — file finance-data.json lokal di perangkat Anda tidak terpengaruh.',
+    refreshCache: 'Muat ulang cache aplikasi',
+    refreshingCache: 'Menyegarkan cache…',
+    refreshCacheNote:
+      'Hanya menyegarkan file cache aplikasi — file finance-data.json lokal, perubahan browser yang belum diekspor, dan tautan file Anda tetap aman.',
+    advancedResetSummary: 'Perlu reset data browser FINANS?',
+    resetBrowserData: 'Reset data browser FINANS',
+    resettingBrowserData: 'Mereset data…',
+    confirmResetBrowserData: 'Konfirmasi reset data browser FINANS',
+    resetBrowserDataWarning:
+      'Hanya menghapus salinan kerja dan pengaturan browser FINANS. File finance-data.json lokal di perangkat Anda dan aplikasi lain di domain ini tidak terpengaruh.',
   },
 };

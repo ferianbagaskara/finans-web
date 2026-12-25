@@ -28,6 +28,8 @@ export function createMemoryKvStore(): KeyValueStore {
 let defaultKvStoreInstance: KeyValueStore | null = null;
 let fallbackMemoryStore: KeyValueStore | null = null;
 let idbStoreHandle: UseStore | null = null;
+let idbFallbackTriggered = false;
+let persistentKvOverrideForTest: boolean | null = null;
 
 function resolveIdbStore(): UseStore | null {
   if (typeof indexedDB === 'undefined') {
@@ -47,6 +49,22 @@ function getFallbackMemoryStore(): KeyValueStore {
 }
 
 /**
+ * Returns `true` when FINANS's IndexedDB store is available and has not fallen back
+ * to volatile in-memory storage. Used to gate automatic deployment reloads when edits
+ * are pending.
+ */
+export function isPersistentKvAvailable(): boolean {
+  if (persistentKvOverrideForTest !== null) {
+    return persistentKvOverrideForTest;
+  }
+  return typeof indexedDB !== 'undefined' && !idbFallbackTriggered;
+}
+
+export function setPersistentKvAvailableForTest(value: boolean | null): void {
+  persistentKvOverrideForTest = value;
+}
+
+/**
  * Returns the lazily initialized default KeyValueStore backed by IndexedDB
  * (`idb-keyval`), falling back to a singleton in-memory store when IndexedDB
  * is unavailable (e.g., Node/Vitest or restricted private browsing contexts).
@@ -62,6 +80,7 @@ export function getDefaultKvStore(): KeyValueStore {
         try {
           return await idbGet<T>(key, store);
         } catch {
+          idbFallbackTriggered = true;
           return getFallbackMemoryStore().get<T>(key);
         }
       },
@@ -73,6 +92,7 @@ export function getDefaultKvStore(): KeyValueStore {
         try {
           return await idbSet(key, value, store);
         } catch {
+          idbFallbackTriggered = true;
           return getFallbackMemoryStore().set(key, value);
         }
       },
@@ -84,6 +104,7 @@ export function getDefaultKvStore(): KeyValueStore {
         try {
           return await idbDel(key, store);
         } catch {
+          idbFallbackTriggered = true;
           return getFallbackMemoryStore().del(key);
         }
       },
