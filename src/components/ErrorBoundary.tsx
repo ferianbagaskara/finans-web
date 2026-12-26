@@ -123,7 +123,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
               type="button"
               disabled={isBusy}
               onClick={this.handleReload}
-              className="inline-flex min-h-[42px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-cta-marigold px-4 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-[#E5A91E] disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-[44px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-full bg-cta-marigold px-4 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover disabled:cursor-not-allowed disabled:opacity-60 lg:min-h-[40px]"
             >
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               <span>{copy.reloadApp}</span>

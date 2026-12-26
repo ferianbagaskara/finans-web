@@ -184,7 +184,7 @@ export const ConnectionGate: React.FC = () => {
     <div className="flex min-h-screen flex-col bg-canvas text-ink-primary">
       {/* Minimal Top Header */}
       <header className="w-full">
-        <div className="mx-auto flex max-w-[1280px] items-center justify-between gap-3 px-4 py-4 md:px-6">
+        <div className="mx-auto flex max-w-[1200px] items-center justify-between gap-3 px-4 py-4 md:px-6">
           <FinerraLogo markSize={24} />
           <div className="flex items-center">
             <SettingsPopover showCurrency={false} />
@@ -290,7 +290,7 @@ export const ConnectionGate: React.FC = () => {
           {hasRecent && recentFile && (
             <div className="mt-6">
               <p className="mb-2 text-[12px] font-medium text-ink-muted">{t.gate.recent}</p>
-              <div className="flex flex-col gap-3 rounded-2xl border border-border-hairline bg-canvas/50 p-4 sm:flex-row sm:items-center sm:justify-between dark:bg-elevated/60">
+              <div className="flex flex-col gap-3 rounded-2xl border border-border-hairline bg-subtle/60 p-4 sm:flex-row sm:items-center sm:justify-between">
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-border-hairline bg-elevated text-ink-primary">
                     <FileText className="h-5 w-5" aria-hidden="true" />
@@ -308,7 +308,7 @@ export const ConnectionGate: React.FC = () => {
                   type="button"
                   disabled={isBusy}
                   onClick={() => void handleContinueRecent()}
-                  className="inline-flex min-h-[40px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-cta-marigold px-4 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-[#E5A91E] disabled:cursor-not-allowed disabled:opacity-60"
+                  className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full bg-cta-marigold px-4 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover disabled:cursor-not-allowed disabled:opacity-60 lg:min-h-[40px]"
                 >
                   <span>
                     {busyAction === 'recent' ? t.gate.opening : t.gate.continueWithFile}
@@ -347,7 +347,7 @@ export const ConnectionGate: React.FC = () => {
                 onChange={(e) => void handleFileInputChange(e)}
               />
               <div className="flex flex-col items-center">
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border-hairline bg-canvas text-ink-primary dark:bg-elevated">
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border-hairline bg-subtle/60 text-ink-primary">
                   <FileUp className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <h2 className="mt-3 text-[14px] font-semibold text-ink-primary">
@@ -359,7 +359,7 @@ export const ConnectionGate: React.FC = () => {
                 type="button"
                 disabled={isBusy}
                 onClick={() => void handleOpenExisting()}
-                className="mt-4 inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-elevated px-4 py-2 text-[13px] font-semibold text-ink-primary transition-colors hover:bg-canvas disabled:cursor-not-allowed disabled:opacity-60"
+                className="mt-4 inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-elevated px-4 py-2 text-[13px] font-semibold text-ink-primary transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-60 lg:min-h-[40px]"
               >
                 {busyAction === 'open' ? t.gate.opening : t.gate.openExisting}
               </button>
@@ -368,7 +368,7 @@ export const ConnectionGate: React.FC = () => {
             {/* Right: Create New File */}
             <div className="flex flex-col items-center justify-between rounded-2xl border border-border-hairline bg-surface p-5 text-center">
               <div className="flex flex-col items-center">
-                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border-hairline bg-canvas text-ink-primary dark:bg-elevated">
+                <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border-hairline bg-subtle/60 text-ink-primary">
                   <FilePlus className="h-5 w-5" aria-hidden="true" />
                 </span>
                 <h2 className="mt-3 text-[14px] font-semibold text-ink-primary">
@@ -401,10 +401,10 @@ export const ConnectionGate: React.FC = () => {
                 type="button"
                 disabled={isBusy}
                 onClick={() => void handleCreateNew()}
-                className={`mt-4 inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center rounded-full px-4 py-2 text-[13px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                className={`mt-4 inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center rounded-full px-4 py-2 text-[13px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 lg:min-h-[40px] ${
                   hasRecent
                     ? 'bg-pill-active text-pill-active-ink hover:opacity-90'
-                    : 'bg-cta-marigold text-ink-on-bright hover:bg-[#E5A91E]'
+                    : 'bg-cta-marigold text-ink-on-bright hover:bg-cta-marigold-hover'
                 }`}
               >
                 {busyAction === 'create' ? t.gate.creating : t.gate.createNew}

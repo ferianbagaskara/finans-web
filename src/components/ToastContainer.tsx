@@ -52,7 +52,7 @@ export const ToastContainer: React.FC = () => {
   return (
     <div
       aria-live="polite"
-      className="pointer-events-none fixed right-4 bottom-20 z-50 flex w-[calc(100vw-2rem)] max-w-[360px] flex-col gap-2 md:right-6 md:bottom-6"
+      className="pointer-events-none fixed right-4 bottom-24 z-50 flex w-[calc(100vw-2rem)] max-w-[360px] flex-col gap-2 md:right-6 lg:bottom-6"
     >
       {toasts.map((toast) => (
         <ToastRow key={toast.id} toast={toast} onDismiss={dismissToast} />

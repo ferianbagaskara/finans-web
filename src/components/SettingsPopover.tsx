@@ -68,7 +68,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
         title={t.settings.title}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-elevated text-ink-muted transition-colors hover:text-ink-primary ${className}`}
+        className={`inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-hairline bg-elevated text-ink-muted transition-colors hover:bg-subtle hover:text-ink-primary lg:h-10 lg:w-10 ${className}`}
       >
         <Settings className="h-4 w-4" aria-hidden="true" />
       </button>
@@ -77,7 +77,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
         <div
           role="dialog"
           aria-label={t.settings.title}
-          className="absolute right-0 z-50 mt-2 w-[280px] rounded-2xl border border-border-hairline bg-elevated p-4 sm:w-[300px]"
+          className="fixed right-4 top-[4.75rem] z-50 w-[min(18rem,calc(100vw-2rem))] rounded-2xl border border-border-hairline bg-elevated p-4 lg:absolute lg:top-full lg:right-0 lg:mt-2"
         >
           <h2 className="text-[14px] font-semibold text-ink-primary">
             {t.settings.title}
@@ -92,16 +92,16 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
               <div
                 role="group"
                 aria-label={t.settings.appearance}
-                className="grid grid-cols-2 gap-1 rounded-xl border border-border-hairline bg-canvas p-1"
+                className="grid grid-cols-2 gap-1 rounded-full border border-border-hairline bg-subtle p-1"
               >
                 <button
                   type="button"
                   aria-pressed={theme === 'light'}
                   onClick={() => setTheme('light')}
-                  className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] font-semibold transition-colors ${
+                  className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold transition-colors ${
                     theme === 'light'
                       ? 'bg-pill-active text-pill-active-ink'
-                      : 'text-ink-muted hover:text-ink-primary'
+                      : 'text-ink-muted-subtle hover:bg-elevated hover:text-ink-primary'
                   }`}
                 >
                   <Sun className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -111,10 +111,10 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
                   type="button"
                   aria-pressed={theme === 'dark'}
                   onClick={() => setTheme('dark')}
-                  className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[12px] font-semibold transition-colors ${
+                  className={`inline-flex min-h-[40px] cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold transition-colors ${
                     theme === 'dark'
                       ? 'bg-pill-active text-pill-active-ink'
-                      : 'text-ink-muted hover:text-ink-primary'
+                      : 'text-ink-muted-subtle hover:bg-elevated hover:text-ink-primary'
                   }`}
                 >
                   <Moon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
@@ -131,16 +131,16 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
               <div
                 role="group"
                 aria-label={t.settings.language}
-                className="grid grid-cols-2 gap-1 rounded-xl border border-border-hairline bg-canvas p-1"
+                className="grid grid-cols-2 gap-1 rounded-full border border-border-hairline bg-subtle p-1"
               >
                 <button
                   type="button"
                   aria-pressed={lang === 'en'}
                   onClick={() => setLanguage('en')}
-                  className={`cursor-pointer rounded-lg px-2.5 py-1.5 text-[12px] font-semibold transition-colors ${
+                  className={`min-h-[40px] cursor-pointer rounded-full px-2.5 text-[12px] font-semibold transition-colors ${
                     lang === 'en'
                       ? 'bg-pill-active text-pill-active-ink'
-                      : 'text-ink-muted hover:text-ink-primary'
+                      : 'text-ink-muted-subtle hover:bg-elevated hover:text-ink-primary'
                   }`}
                 >
                   {t.settings.english}
@@ -149,10 +149,10 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
                   type="button"
                   aria-pressed={lang === 'id'}
                   onClick={() => setLanguage('id')}
-                  className={`cursor-pointer rounded-lg px-2.5 py-1.5 text-[12px] font-semibold transition-colors ${
+                  className={`min-h-[40px] cursor-pointer rounded-full px-2.5 text-[12px] font-semibold transition-colors ${
                     lang === 'id'
                       ? 'bg-pill-active text-pill-active-ink'
-                      : 'text-ink-muted hover:text-ink-primary'
+                      : 'text-ink-muted-subtle hover:bg-elevated hover:text-ink-primary'
                   }`}
                 >
                   {t.settings.indonesia}
@@ -179,7 +179,7 @@ export const SettingsPopover: React.FC<SettingsPopoverProps> = ({
                       pushToast(t.dataExports.saveNewFailed, 'error'),
                     );
                   }}
-                  className="w-full cursor-pointer rounded-xl border border-border-hairline bg-surface px-3 py-2 text-[13px] font-medium text-ink-primary outline-none focus-visible:outline-2 focus-visible:outline-ink-slate"
+                  className="min-h-[44px] w-full cursor-pointer rounded-xl border border-border-hairline bg-surface px-3 py-2 text-[13px] font-medium text-ink-primary outline-none focus-visible:outline-2 focus-visible:outline-ink-slate lg:min-h-[40px]"
                 >
                   {CURRENCY_LIST.map((c) => (
                     <option key={c.code} value={c.code}>

@@ -238,7 +238,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
             </div>
             <Dialog.Close
               aria-label={t.accountModal.closeAria}
-              className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-hairline text-ink-muted hover:bg-canvas hover:text-ink-primary"
+              className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-hairline text-ink-muted hover:bg-subtle hover:text-ink-primary"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </Dialog.Close>
@@ -261,7 +261,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder={t.accountModal.namePlaceholder}
-                  className="w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary outline-none focus:border-ink-slate"
+                  className="min-h-[44px] w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary outline-none focus:border-ink-slate lg:min-h-[40px]"
                 />
               </div>
 
@@ -312,7 +312,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
                     placeholder={t.accountModal.categoryPlaceholder}
-                    className="w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary outline-none focus:border-ink-slate"
+                    className="min-h-[44px] w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary outline-none focus:border-ink-slate lg:min-h-[40px]"
                   />
                 </div>
 
@@ -330,7 +330,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                       type="date"
                       value={maturityDate}
                       onChange={(e) => setMaturityDate(e.target.value)}
-                      className="w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary tabular-nums outline-none focus:border-ink-slate"
+                      className="min-h-[44px] w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary tabular-nums outline-none focus:border-ink-slate lg:min-h-[40px]"
                     />
                   </div>
                 )}
@@ -344,7 +344,7 @@ export const AccountModal: React.FC<AccountModalProps> = ({
                       {t.accountModal.initialBalanceLabel}{' '}
                       <span className="font-normal text-ink-muted">{t.common.optional}</span>
                     </label>
-                    <div className="flex items-center rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 focus-within:border-ink-slate">
+                    <div className="flex min-h-[44px] items-center rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 focus-within:border-ink-slate lg:min-h-[40px]">
                       <span className="mr-1.5 whitespace-nowrap text-[12px] font-medium text-ink-muted select-none">
                         {currencySymbol}
                       </span>
@@ -542,14 +542,14 @@ export const AccountModal: React.FC<AccountModalProps> = ({
 
           {/* Footer */}
           <div className="flex items-center justify-end gap-2 border-t border-border-hairline px-5 py-4">
-            <Dialog.Close className="cursor-pointer rounded-full border border-border-hairline bg-surface px-4 py-2 text-[13px] font-medium text-ink-primary hover:bg-canvas">
+            <Dialog.Close className="min-h-[44px] cursor-pointer rounded-full border border-border-hairline bg-surface px-4 py-2 text-[13px] font-medium text-ink-primary hover:bg-subtle lg:min-h-[40px]">
               {t.common.cancel}
             </Dialog.Close>
             <button
               type="submit"
               form="account-form"
               disabled={isSaving}
-              className="cursor-pointer rounded-full bg-cta-marigold px-5 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-[#E5A91E] disabled:opacity-50"
+              className="min-h-[44px] cursor-pointer rounded-full bg-cta-marigold px-5 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover disabled:opacity-50 lg:min-h-[40px]"
             >
               {isSaving
                 ? t.common.saving

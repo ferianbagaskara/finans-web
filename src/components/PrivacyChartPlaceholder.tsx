@@ -15,7 +15,7 @@ export const PrivacyChartPlaceholder: React.FC<PrivacyChartPlaceholderProps> = (
     <div
       role="status"
       aria-live="polite"
-      className={`flex w-full flex-col items-center justify-center gap-2 rounded-xl border border-border-hairline bg-canvas/50 px-6 text-center ${className}`}
+      className={`flex w-full flex-col items-center justify-center gap-2 rounded-xl border border-border-hairline bg-subtle/50 px-6 text-center ${className}`}
     >
       <EyeOff className="h-5 w-5 text-ink-muted" aria-hidden="true" />
       <p className="text-[13px] font-medium text-ink-muted">

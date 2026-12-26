@@ -20,7 +20,7 @@ export const RangePills: React.FC<RangePillsProps> = ({
     <div
       role="group"
       aria-label={ariaLabel ?? t.common.selectTimeRange}
-      className="inline-flex items-center rounded-full border border-border-hairline bg-canvas p-0.5 dark:bg-elevated"
+      className="inline-flex items-center rounded-full border border-border-hairline bg-subtle p-1"
     >
       {RANGES.map((range) => {
         const active = value === range;
@@ -30,10 +30,10 @@ export const RangePills: React.FC<RangePillsProps> = ({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(range)}
-            className={`cursor-pointer rounded-full px-3 py-1 text-[12px] font-medium tabular-nums transition-colors ${
+            className={`min-h-[36px] cursor-pointer rounded-full px-3 text-[12px] font-semibold tabular-nums transition-colors lg:min-h-[32px] ${
               active
                 ? 'bg-pill-active text-pill-active-ink'
-                : 'text-ink-muted hover:text-ink-primary'
+                : 'text-ink-muted-subtle hover:bg-elevated hover:text-ink-primary'
             }`}
           >
             {range}

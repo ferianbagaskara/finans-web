@@ -1,7 +1,7 @@
 # Finerra — Build Progress
 
 **Repository:** `ferianbagaskara/finerra` (`https://ferianbagaskara.github.io/finerra/`)
-**Current Phase:** Phase 15 — Transition to All Rights Reserved (Complete)
+**Current Phase:** Phase 16 — Erra Design System UI/UX Alignment (Complete)
 **Stack:** Archetype 1 (React 19 + TS + Vite 6 + Tailwind v4 + Zustand + Recharts v3 + Radix Dialog + Zod + idb-keyval + Vitest)
 **License:** All Rights Reserved (`UNLICENSED`, commercial-safe permissive deps only)
 **Last Updated:** 2026-12-26
@@ -68,9 +68,10 @@
 - [x] **Phase 13: Privacy Mode, Sorting & Snapshot Notes** — Hidden charts in Privacy Mode via `PrivacyChartPlaceholder.tsx`, Overview burn caption, pure TS `src/engine/sorting.ts` + `aria-sort` headers, optional `notes?: Record<string, string>` (200-char cap) in `schema.ts`, `BulkUpdateDrawer` notes, Wealth `Note` column, and CSV export.
 - [x] **Phase 14: Rebrand to Finerra** — Subpath/PWA/manifest `/finerra/`, Title Case `Finerra` wordmark & copy, `Ga Bikin Sial Finansial` ID catchphrase, zero-legacy `finerra-*` / `finerra-local-db` storage, scoped recovery, and updated docs/tests.
 - [x] **Phase 15: All Rights Reserved** — Removed `LICENSE`, set `private: true` / `license: "UNLICENSED"`, updated EN/ID footers (`© 2026 Ferian Bagaskara`), tests, `README.md`, `AGENTS.md`, and `docs/PROGRESS.md`.
+- [x] **Phase 16: Erra Design System Alignment** — Shared neutral light/dark tokens (`--color-subtle`, `--color-ink-muted-subtle`, `--color-cta-marigold-hover`), `1200px` container w/ `24px`/`16px` gutters, `82px` desktop header, `50px` pill nav (`40px` items), floating mobile/tablet dock, `40px`/`>=44px` controls, `20px` headings / `30px` KPIs / `14px` body / `12px` metadata, `52px` table rows, `560px` forms, viewport-clamped dropdowns, and updated `docs/DESIGN.md`.
 
 ## Verification Snapshot
 - `npm run typecheck`: pass (`tsc --noEmit`, 0 errors)
 - `npm test`: pass (17 test files, 112 tests passed)
-- `npm run build`: pass (`vite build`, 61 PWA precache entries, 1397.26 KiB, entry `index-BH8_UdHt.js` `119.92 kB` / `34.19 kB` gzip)
-- `dist/` check: `dist/index.html`, `dist/manifest.webmanifest`, and `dist/sw.js` resolve cleanly under `/finerra/` (CSP intact, `prefix:"finerra"`)
+- `npm run build`: pass (`vite build`, 61 PWA precache entries, 1400.95 KiB, entry `index-BEz5ARKT.js` `120.33 kB` / `34.32 kB` gzip)
+- Browser & recovery checks: pass (light/dark × 320/390/768/1440px, 0 overflow, 0 errors, 0 external requests, exact `82px` header / `50px` nav / `40px` desktop / `>=44px` touch / `52px+` rows / `560px` modals, fallback IDB persistence & corrupted-copy recovery verified)

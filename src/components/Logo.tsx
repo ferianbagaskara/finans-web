@@ -37,15 +37,17 @@ export const LogoMark: React.FC<LogoMarkProps> = ({
 interface FinerraLogoProps {
   markSize?: number;
   className?: string;
+  hideWordmarkOnTiny?: boolean;
 }
 
 export const FinerraLogo: React.FC<FinerraLogoProps> = ({
   markSize = 24,
   className = '',
+  hideWordmarkOnTiny = false,
 }) => (
-  <span className={`inline-flex items-center gap-2 select-none ${className}`}>
-    <LogoMark size={markSize} />
-    <span className="text-[16px] font-bold tracking-[-0.015em] text-ink-primary">
+  <span className={`inline-flex items-center gap-2 select-none ${hideWordmarkOnTiny ? 'max-[380px]:gap-1.5' : ''} ${className}`}>
+    <LogoMark size={markSize} className="shrink-0" />
+    <span className={`text-[16px] font-bold tracking-[-0.015em] text-ink-primary ${hideWordmarkOnTiny ? 'max-[380px]:hidden' : ''}`}>
       Finerra
     </span>
   </span>

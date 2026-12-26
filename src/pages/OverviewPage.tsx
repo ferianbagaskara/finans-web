@@ -145,8 +145,14 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
 
   return (
     <div className="flex flex-col gap-4 md:gap-5">
+      <div>
+        <h1 className="text-[20px] leading-tight font-bold tracking-[-0.02em] text-ink-primary">
+          {t.nav.overview}
+        </h1>
+      </div>
+
       {/* 3 KPI Cards */}
-      <section aria-label={t.overview.keyMetricsAria} className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <section aria-label={t.overview.keyMetricsAria} className="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-5">
         <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[12px] font-medium text-ink-muted">{t.overview.totalWealth}</h2>
@@ -165,7 +171,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               <span className="text-[11px] font-medium text-ink-muted tabular-nums">—</span>
             )}
           </div>
-          <p className="mt-2 text-[21px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap text-ink-primary tabular-nums sm:text-[23px] md:text-[20px] lg:text-[24px] xl:text-[26px]">
+          <p className="mt-2 text-[24px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap text-ink-primary tabular-nums sm:text-[26px] md:text-[20px] lg:text-[26px] xl:text-[30px]">
             <PrivacyValue>{formatCurrency(summary.total, currency, lang)}</PrivacyValue>
           </p>
           <p className="mt-1.5 text-[12px] text-ink-muted tabular-nums">
@@ -176,7 +182,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
         <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
           <h2 className="text-[12px] font-medium text-ink-muted">{t.overview.monthlyGrowth}</h2>
           <p
-            className={`mt-2 text-[21px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap tabular-nums sm:text-[23px] md:text-[20px] lg:text-[24px] xl:text-[26px] ${
+            className={`mt-2 text-[24px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap tabular-nums sm:text-[26px] md:text-[20px] lg:text-[26px] xl:text-[30px] ${
               summary.momDelta === null
                 ? 'text-ink-primary'
                 : deltaPositive
@@ -206,7 +212,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
               {t.overview.itemCount(debtTotals.activeCount)}
             </span>
           </div>
-          <p className="mt-2 text-[21px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap text-ink-primary tabular-nums sm:text-[23px] md:text-[20px] lg:text-[24px] xl:text-[26px]">
+          <p className="mt-2 text-[24px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap text-ink-primary tabular-nums sm:text-[26px] md:text-[20px] lg:text-[26px] xl:text-[30px]">
             <PrivacyValue>
               {formatCurrency(debtTotals.remainingSelfDebt, currency, lang)}
             </PrivacyValue>
@@ -326,7 +332,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
       </section>
 
       {/* Bottom 2-Column Preview Grid */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-2">
         {/* Accounts by liquidity */}
         <section className="flex flex-col rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
           <div className="flex items-center justify-between gap-2 pb-4">
@@ -336,7 +342,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('wealth')}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-[12px] font-medium text-ink-muted hover:bg-canvas hover:text-ink-primary"
+              className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-[12px] font-medium text-ink-muted hover:bg-subtle hover:text-ink-primary"
             >
               <span>{t.common.viewAll}</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -426,7 +432,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('self_debt')}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-[12px] font-medium text-ink-muted hover:bg-canvas hover:text-ink-primary"
+              className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-[12px] font-medium text-ink-muted hover:bg-subtle hover:text-ink-primary"
             >
               <span>{t.common.viewAll}</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -462,7 +468,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({
                         <span className="font-normal text-ink-muted">{t.common.perMonth}</span>
                       </span>
                     </div>
-                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-canvas">
+                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-subtle">
                       <div
                         className="h-full rounded-full bg-debt-walnut"
                         style={{ width: `${clampedPct}%` }}

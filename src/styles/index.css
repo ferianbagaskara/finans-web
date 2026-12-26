@@ -7,17 +7,20 @@
   --color-canvas: #F6F7F9;
   --color-surface: #FFFFFF;
   --color-elevated: #FFFFFF;
+  --color-subtle: #EEF0F3;
   --color-border-hairline: #E6E8EC;
 
   --color-ink-primary: #111111;
   --color-ink-slate: #1F2937;
   --color-ink-muted: #6B7280;
+  --color-ink-muted-subtle: #626B79;
   --color-ink-on-bright: #111111;
 
   --color-pill-active: #1F2937;
   --color-pill-active-ink: #FFFFFF;
 
   --color-cta-marigold: #F5B82E;
+  --color-cta-marigold-hover: #E5A91E;
 
   --color-tier-full: #38BDF8;
   --color-tier-full-line: #0284C7;
@@ -40,6 +43,13 @@
 :root {
   color-scheme: light;
   --logo-spine: #1F2937;
+  scroll-padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+}
+
+@media (width >= 64rem) {
+  :root {
+    scroll-padding-bottom: 1rem;
+  }
 }
 
 .dark {
@@ -49,15 +59,19 @@
   --color-canvas: #0F1115;
   --color-surface: #171A21;
   --color-elevated: #1E222B;
+  --color-subtle: #222731;
   --color-border-hairline: #2A303C;
 
   --color-ink-primary: #F3F4F6;
   --color-ink-slate: #F3F4F6;
   --color-ink-muted: #9CA3AF;
+  --color-ink-muted-subtle: #9CA3AF;
   --color-ink-on-bright: #111111;
 
   --color-pill-active: #F3F4F6;
   --color-pill-active-ink: #111111;
+
+  --color-cta-marigold-hover: #F7C44A;
 
   --color-tier-full-line: #38BDF8;
   --color-tier-semi-line: #34D399;
@@ -81,6 +95,11 @@
     background-color: var(--color-canvas);
     color: var(--color-ink-primary);
     overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    font-size: 14px;
   }
 
   table,

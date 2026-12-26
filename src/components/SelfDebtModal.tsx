@@ -235,7 +235,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/25 dark:bg-black/50" />
-        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] max-w-[540px] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border-hairline bg-surface outline-none md:rounded-3xl">
+        <Dialog.Content className="fixed top-1/2 left-1/2 z-50 flex max-h-[90vh] w-[calc(100%-2rem)] max-w-[560px] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-border-hairline bg-surface outline-none md:rounded-3xl">
           {/* Header */}
           <div className="flex items-start justify-between gap-3 border-b border-border-hairline px-5 py-4">
             <div>
@@ -248,7 +248,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
             </div>
             <Dialog.Close
               aria-label={t.selfDebtModal.closeAria}
-              className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-hairline text-ink-muted hover:bg-canvas hover:text-ink-primary"
+              className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-hairline text-ink-muted hover:bg-subtle hover:text-ink-primary"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </Dialog.Close>
@@ -272,7 +272,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder={t.selfDebtModal.itemPlaceholder}
-                    className="w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary outline-none focus:border-ink-slate"
+                    className="min-h-[44px] w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary outline-none focus:border-ink-slate lg:min-h-[40px]"
                   />
                 </div>
 
@@ -283,7 +283,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                   >
                     {t.selfDebtModal.priceLabel}
                   </label>
-                  <div className="flex items-center rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 focus-within:border-ink-slate">
+                  <div className="flex min-h-[44px] items-center rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 focus-within:border-ink-slate lg:min-h-[40px]">
                     <span className="mr-1.5 whitespace-nowrap text-[12px] font-medium text-ink-muted select-none">
                       {currencySymbol}
                     </span>
@@ -317,7 +317,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
                     placeholder={t.selfDebtModal.categoryPlaceholder}
-                    className="w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary outline-none focus:border-ink-slate"
+                    className="min-h-[44px] w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary outline-none focus:border-ink-slate lg:min-h-[40px]"
                   />
                 </div>
 
@@ -334,7 +334,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                     required
                     value={boughtDate}
                     onChange={(e) => setBoughtDate(e.target.value)}
-                    className="w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary tabular-nums outline-none focus:border-ink-slate"
+                    className="min-h-[44px] w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary tabular-nums outline-none focus:border-ink-slate lg:min-h-[40px]"
                   />
                 </div>
 
@@ -351,7 +351,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                     required
                     value={refreshDate}
                     onChange={(e) => setRefreshDate(e.target.value)}
-                    className="w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary tabular-nums outline-none focus:border-ink-slate"
+                    className="min-h-[44px] w-full rounded-xl border border-border-hairline bg-elevated px-3.5 py-2 text-[14px] text-ink-primary tabular-nums outline-none focus:border-ink-slate lg:min-h-[40px]"
                   />
                 </div>
               </div>
@@ -366,7 +366,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
                     key={months}
                     type="button"
                     onClick={() => applyPresetMonths(months)}
-                    className="cursor-pointer rounded-full border border-border-hairline bg-canvas px-2.5 py-1 text-[11px] font-medium text-ink-primary tabular-nums hover:bg-border-hairline/60 dark:bg-elevated"
+                    className="min-h-[34px] cursor-pointer rounded-full border border-border-hairline bg-subtle px-3 py-1 text-[12px] font-medium text-ink-primary tabular-nums transition-colors hover:bg-border-hairline/70"
                   >
                     {t.selfDebtModal.presetMonths(months)}
                   </button>
@@ -375,7 +375,7 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
 
               {/* Live Payoff Summary Bar */}
               {previewView && (
-                <div className="grid grid-cols-3 gap-2 rounded-xl border border-border-hairline bg-canvas/60 p-3 text-[12px]">
+                <div className="grid grid-cols-3 gap-2 rounded-xl border border-border-hairline bg-subtle/60 p-3 text-[12px]">
                   <div>
                     <p className="text-[11px] text-ink-muted">{t.selfDebtModal.dailyBurn}</p>
                     <p className="mt-0.5 font-semibold whitespace-nowrap text-ink-primary tabular-nums">
@@ -558,14 +558,14 @@ export const SelfDebtModal: React.FC<SelfDebtModalProps> = ({
 
           {/* Footer */}
           <div className="flex items-center justify-end gap-2 border-t border-border-hairline px-5 py-4">
-            <Dialog.Close className="cursor-pointer rounded-full border border-border-hairline bg-surface px-4 py-2 text-[13px] font-medium text-ink-primary hover:bg-canvas">
+            <Dialog.Close className="min-h-[44px] cursor-pointer rounded-full border border-border-hairline bg-surface px-4 py-2 text-[13px] font-medium text-ink-primary hover:bg-subtle lg:min-h-[40px]">
               {t.common.cancel}
             </Dialog.Close>
             <button
               type="submit"
               form="self-debt-form"
               disabled={isSaving}
-              className="cursor-pointer rounded-full bg-cta-marigold px-5 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-[#E5A91E] disabled:opacity-50"
+              className="min-h-[44px] cursor-pointer rounded-full bg-cta-marigold px-5 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover disabled:opacity-50 lg:min-h-[40px]"
             >
               {isSaving
                 ? t.common.saving

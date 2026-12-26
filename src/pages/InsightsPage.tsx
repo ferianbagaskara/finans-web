@@ -238,10 +238,10 @@ export const InsightsPage: React.FC = () => {
       {/* Page-level Controls */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[18px] font-semibold text-ink-primary md:text-[20px]">
+          <h1 className="text-[20px] leading-tight font-bold tracking-[-0.02em] text-ink-primary">
             {t.insights.title}
           </h1>
-          <p className="text-[12px] text-ink-muted">{t.insights.subtitle}</p>
+          <p className="mt-0.5 text-[12px] text-ink-muted">{t.insights.subtitle}</p>
         </div>
         <RangePills
           value={insightsRange}
@@ -251,7 +251,7 @@ export const InsightsPage: React.FC = () => {
       </div>
 
       {/* 3 KPI Cards */}
-      <section aria-label={t.insights.summaryAria} className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      <section aria-label={t.insights.summaryAria} className="grid grid-cols-1 gap-4 md:grid-cols-3 md:gap-5">
         <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[12px] font-medium text-ink-muted">{t.insights.periodGrowth}</h2>
@@ -270,7 +270,7 @@ export const InsightsPage: React.FC = () => {
             ) : null}
           </div>
           <p
-            className={`mt-2 text-[21px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap tabular-nums sm:text-[23px] md:text-[20px] lg:text-[24px] xl:text-[26px] ${
+            className={`mt-2 text-[24px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap tabular-nums sm:text-[26px] md:text-[20px] lg:text-[26px] xl:text-[30px] ${
               periodStats.periodGrowth === null
                 ? 'text-ink-primary'
                 : periodStats.periodGrowth >= 0
@@ -296,7 +296,7 @@ export const InsightsPage: React.FC = () => {
             {t.insights.avgMonthlyGrowth}
           </h2>
           <p
-            className={`mt-2 text-[21px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap tabular-nums sm:text-[23px] md:text-[20px] lg:text-[24px] xl:text-[26px] ${
+            className={`mt-2 text-[24px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap tabular-nums sm:text-[26px] md:text-[20px] lg:text-[26px] xl:text-[30px] ${
               periodStats.avgMonthlyGrowth === null
                 ? 'text-ink-primary'
                 : periodStats.avgMonthlyGrowth >= 0
@@ -319,7 +319,7 @@ export const InsightsPage: React.FC = () => {
           <h2 className="text-[12px] font-medium text-ink-muted">
             {t.insights.currentMonthlyBurn}
           </h2>
-          <p className="mt-2 text-[21px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap text-debt-walnut tabular-nums sm:text-[23px] md:text-[20px] lg:text-[24px] xl:text-[26px]">
+          <p className="mt-2 text-[24px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap text-debt-walnut tabular-nums sm:text-[26px] md:text-[20px] lg:text-[26px] xl:text-[30px]">
             <PrivacyValue>{formatCurrency(debtTotals.monthlyBurn, currency, lang)}</PrivacyValue>
           </p>
           <p className="mt-1.5 text-[12px] text-ink-muted tabular-nums">
@@ -329,7 +329,7 @@ export const InsightsPage: React.FC = () => {
       </section>
 
       {/* Wealth Row: 4-line Wealth journey + Standalone Monthly wealth growth */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-2">
         <section className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -547,7 +547,7 @@ export const InsightsPage: React.FC = () => {
       </div>
 
       {/* Self-Debt Trends Row: Two Separate Cards */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:gap-5 lg:grid-cols-2">
         <section className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
           <div>
             <h2 className="text-[15px] font-semibold text-ink-primary md:text-[16px]">

@@ -79,7 +79,7 @@ export const WealthPage: React.FC<WealthPageProps> = ({
       {/* Wealth Header Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-[18px] font-semibold tracking-[-0.01em] text-ink-primary md:text-[20px]">
+          <h1 className="text-[20px] leading-tight font-bold tracking-[-0.02em] text-ink-primary">
             {t.wealth.title}
           </h1>
           <p className="mt-0.5 text-[12px] text-ink-muted">{t.wealth.subtitle}</p>
@@ -88,7 +88,7 @@ export const WealthPage: React.FC<WealthPageProps> = ({
           <button
             type="button"
             onClick={() => onOpenAddAccount()}
-            className="inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-full bg-cta-marigold px-4 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-[#E5A91E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-slate"
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-cta-marigold px-4 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-slate lg:min-h-[40px]"
           >
             <Plus className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{t.wealth.addAccount}</span>
@@ -99,11 +99,11 @@ export const WealthPage: React.FC<WealthPageProps> = ({
       {/* 4 KPI Cards (Wealth-only) */}
       <section
         aria-label={t.wealth.summaryAria}
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
+        className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:gap-5 lg:grid-cols-4"
       >
         <div className="rounded-2xl border border-border-hairline bg-surface p-5 md:rounded-3xl">
           <h2 className="text-[12px] font-medium text-ink-muted">{t.wealth.totalWealth}</h2>
-          <p className="mt-2 text-[20px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap text-ink-primary tabular-nums sm:text-[21px] lg:text-[18px] xl:text-[22px]">
+          <p className="mt-2 text-[22px] leading-tight font-bold tracking-[-0.02em] text-ink-primary tabular-nums sm:text-[26px] lg:text-[22px] xl:text-[26px]">
             <PrivacyValue>{formatCurrency(summary.total, currency, lang)}</PrivacyValue>
           </p>
           <p className="mt-1.5 text-[12px] text-ink-muted tabular-nums">
@@ -133,7 +133,7 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                   {formatPercent(tierSummary.sharePercent, 1, lang)}
                 </span>
               </div>
-              <p className="mt-2 text-[20px] leading-tight font-bold tracking-[-0.02em] whitespace-nowrap text-ink-primary tabular-nums sm:text-[21px] lg:text-[18px] xl:text-[22px]">
+              <p className="mt-2 text-[22px] leading-tight font-bold tracking-[-0.02em] text-ink-primary tabular-nums sm:text-[26px] lg:text-[22px] xl:text-[26px]">
                 <PrivacyValue>{formatCurrency(tierSummary.total, currency, lang)}</PrivacyValue>
               </p>
               <p className="mt-1.5 text-[12px] text-ink-muted">{meta.description}</p>
@@ -153,7 +153,7 @@ export const WealthPage: React.FC<WealthPageProps> = ({
         <div
           role="img"
           aria-label={t.wealth.liquidityAllocationAria}
-          className="mt-4 flex h-10 w-full overflow-hidden rounded-full bg-canvas"
+          className="mt-4 flex h-10 w-full overflow-hidden rounded-full bg-subtle"
         >
           {summary.total > 0 ? (
             LIQUIDITY_TIERS.map((tier) => {
@@ -254,7 +254,7 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                       type="button"
                       onClick={() => onOpenAddAccount(tier)}
                       aria-label={t.wealth.addToTierAria(meta.label)}
-                      className="inline-flex min-h-[32px] cursor-pointer items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium text-ink-muted transition-colors hover:bg-canvas hover:text-ink-primary"
+                      className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-[12px] font-medium text-ink-muted transition-colors hover:bg-subtle hover:text-ink-primary"
                     >
                       <Plus className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span>{t.common.add}</span>
@@ -270,7 +270,7 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                     <button
                       type="button"
                       onClick={() => onOpenAddAccount(tier)}
-                      className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border-hairline bg-surface px-3 py-1.5 text-[12px] font-medium text-ink-primary hover:bg-canvas"
+                      className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-full border border-border-hairline bg-surface px-3 py-1.5 text-[12px] font-medium text-ink-primary hover:bg-subtle"
                     >
                       <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                       {t.wealth.addAccount}
@@ -279,18 +279,18 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                 </div>
               ) : (
                 <div className="overflow-x-auto rounded-xl border border-border-hairline">
-                  <table className="w-full border-collapse text-left text-[13px] md:text-[14px]">
+                  <table className="w-full border-collapse text-left text-[14px]">
                     <thead>
-                      <tr className="border-b border-border-hairline bg-canvas text-[11px] font-medium text-ink-muted md:text-[12px]">
+                      <tr className="border-b border-border-hairline bg-subtle text-[12px] font-medium text-ink-muted-subtle">
                         <th
                           scope="col"
                           aria-sort={getAriaSort(activeSort, 'account')}
-                          className="px-4 py-2.5 font-medium"
+                          className="px-4 py-3 font-medium"
                         >
                           <button
                             type="button"
                             onClick={() => handleTierSort(tier, 'account')}
-                            className="inline-flex cursor-pointer items-center gap-1 font-medium text-ink-muted transition-colors hover:text-ink-primary"
+                            className="inline-flex cursor-pointer items-center gap-1 font-medium text-ink-muted-subtle transition-colors hover:text-ink-primary"
                           >
                             <span>{t.wealth.colAccount}</span>
                             {renderSortIcon(activeSort, 'account')}
@@ -299,12 +299,12 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                         <th
                           scope="col"
                           aria-sort={getAriaSort(activeSort, 'updatedAt')}
-                          className="px-4 py-2.5 font-medium whitespace-nowrap"
+                          className="px-4 py-3 font-medium whitespace-nowrap"
                         >
                           <button
                             type="button"
                             onClick={() => handleTierSort(tier, 'updatedAt')}
-                            className="inline-flex cursor-pointer items-center gap-1 font-medium whitespace-nowrap text-ink-muted transition-colors hover:text-ink-primary"
+                            className="inline-flex cursor-pointer items-center gap-1 font-medium whitespace-nowrap text-ink-muted-subtle transition-colors hover:text-ink-primary"
                           >
                             <span>{t.wealth.colUpdated}</span>
                             {renderSortIcon(activeSort, 'updatedAt')}
@@ -313,12 +313,12 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                         <th
                           scope="col"
                           aria-sort={getAriaSort(activeSort, 'balance')}
-                          className="px-4 py-2.5 text-right font-medium whitespace-nowrap"
+                          className="px-4 py-3 text-right font-medium whitespace-nowrap"
                         >
                           <button
                             type="button"
                             onClick={() => handleTierSort(tier, 'balance')}
-                            className="ml-auto inline-flex cursor-pointer items-center gap-1 font-medium whitespace-nowrap text-ink-muted transition-colors hover:text-ink-primary"
+                            className="ml-auto inline-flex cursor-pointer items-center gap-1 font-medium whitespace-nowrap text-ink-muted-subtle transition-colors hover:text-ink-primary"
                           >
                             <span>{t.wealth.colBalance}</span>
                             {renderSortIcon(activeSort, 'balance')}
@@ -326,7 +326,7 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                         </th>
                         <th
                           scope="col"
-                          className="hidden px-4 py-2.5 font-medium whitespace-nowrap md:table-cell"
+                          className="hidden px-4 py-3 font-medium whitespace-nowrap md:table-cell"
                         >
                           {t.wealth.colNote}
                         </th>
@@ -334,8 +334,8 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                     </thead>
                     <tbody className="divide-y divide-border-hairline">
                       {sortedAccounts.map((view) => (
-                        <tr key={view.account.id} className="hover:bg-canvas/50">
-                          <td className="px-4 py-3">
+                        <tr key={view.account.id} className="h-[52px] transition-colors hover:bg-subtle/40">
+                          <td className="px-4 py-3.5">
                             <div className="flex flex-wrap items-center gap-2">
                               {onEditAccount ? (
                                 <button
@@ -368,20 +368,20 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                               )}
                             </div>
                           </td>
-                          <td className="px-4 py-3 text-ink-muted tabular-nums whitespace-nowrap">
+                          <td className="px-4 py-3.5 text-ink-muted tabular-nums whitespace-nowrap">
                             {formatShortDate(view.updatedAt, lang)}
                           </td>
-                          <td className="px-4 py-3 text-right font-medium text-ink-primary tabular-nums whitespace-nowrap">
+                          <td className="px-4 py-3.5 text-right font-medium text-ink-primary tabular-nums whitespace-nowrap">
                             <div>
                               <PrivacyValue>{formatCurrency(view.balance, currency, lang)}</PrivacyValue>
                             </div>
                             {view.note && (
-                              <p className="mt-0.5 max-w-[160px] ml-auto truncate text-[11px] font-normal text-ink-muted md:hidden">
+                              <p className="mt-0.5 max-w-[160px] ml-auto truncate text-[12px] font-normal text-ink-muted md:hidden">
                                 <PrivacyValue className="block truncate">{view.note}</PrivacyValue>
                               </p>
                             )}
                           </td>
-                          <td className="hidden px-4 py-3 text-[12px] text-ink-muted md:table-cell">
+                          <td className="hidden px-4 py-3.5 text-[12px] text-ink-muted md:table-cell">
                             {view.note ? (
                               <span
                                 title={privacyBlur ? undefined : view.note}
@@ -400,14 +400,14 @@ export const WealthPage: React.FC<WealthPageProps> = ({
                       ))}
                     </tbody>
                     <tfoot>
-                      <tr className="border-t border-border-hairline bg-canvas/60 font-semibold text-ink-primary">
-                        <td className="px-4 py-2.5" colSpan={2}>
+                      <tr className="h-12 border-t border-border-hairline bg-subtle/60 font-semibold text-ink-primary">
+                        <td className="px-4 py-3" colSpan={2}>
                           {t.wealth.tierTotal(meta.label)}
                         </td>
-                        <td className="px-4 py-2.5 text-right tabular-nums whitespace-nowrap">
+                        <td className="px-4 py-3 text-right tabular-nums whitespace-nowrap">
                           <PrivacyValue>{formatCurrency(tierSummary.total, currency, lang)}</PrivacyValue>
                         </td>
-                        <td className="hidden px-4 py-2.5 md:table-cell" />
+                        <td className="hidden px-4 py-3 md:table-cell" />
                       </tr>
                     </tfoot>
                   </table>

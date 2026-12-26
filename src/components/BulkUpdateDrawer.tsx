@@ -287,7 +287,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/25 dark:bg-black/50" />
         <Dialog.Content
           onKeyDown={handleDrawerKeyDown}
-          className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[520px] flex-col border-l border-border-hairline bg-surface outline-none"
+          className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[560px] flex-col border-l border-border-hairline bg-surface outline-none"
         >
           {/* Header */}
           <div className="flex items-start justify-between gap-3 border-b border-border-hairline px-5 py-4">
@@ -301,7 +301,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
             </div>
             <Dialog.Close
               aria-label={t.bulkDrawer.closeAria}
-              className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-hairline text-ink-muted transition-colors hover:bg-canvas hover:text-ink-primary"
+              className="inline-flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-full border border-border-hairline text-ink-muted transition-colors hover:bg-subtle hover:text-ink-primary"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </Dialog.Close>
@@ -320,7 +320,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
               type="date"
               value={snapshotDate}
               onChange={(e) => setSnapshotDate(e.target.value)}
-              className="rounded-xl border border-border-hairline bg-elevated px-3 py-1.5 text-[13px] font-medium text-ink-primary tabular-nums focus-visible:outline-2 focus-visible:outline-ink-slate"
+              className="min-h-[44px] rounded-xl border border-border-hairline bg-elevated px-3 py-1.5 text-[13px] font-medium text-ink-primary tabular-nums focus-visible:outline-2 focus-visible:outline-ink-slate lg:min-h-[40px]"
             />
           </div>
 
@@ -332,7 +332,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                 <button
                   type="button"
                   onClick={onOpenAddAccount}
-                  className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-cta-marigold px-4 py-2 text-[13px] font-semibold text-ink-on-bright hover:bg-[#E5A91E]"
+                  className="mt-4 inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-full bg-cta-marigold px-4 py-2 text-[13px] font-semibold text-ink-on-bright hover:bg-cta-marigold-hover lg:min-h-[40px]"
                 >
                   <Plus className="h-4 w-4" aria-hidden="true" />
                   {t.bulkDrawer.addAccount}
@@ -389,7 +389,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                                 </div>
 
                                 <div className="flex flex-col items-end gap-1 sm:shrink-0">
-                                  <div className="flex w-full items-center rounded-xl border border-border-hairline bg-elevated px-3 py-1.5 focus-within:border-ink-slate sm:w-[215px]">
+                                  <div className="flex min-h-[44px] w-full items-center rounded-xl border border-border-hairline bg-elevated px-3 py-1.5 focus-within:border-ink-slate sm:w-[215px] lg:min-h-[40px]">
                                     <span className="mr-1.5 whitespace-nowrap text-[12px] font-medium text-ink-muted select-none">
                                       {currencySymbol}
                                     </span>
@@ -495,7 +495,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                 {t.bulkDrawer.shortcutHint}
               </span>
               <div className="ml-auto flex items-center gap-2">
-                <Dialog.Close className="cursor-pointer rounded-full border border-border-hairline bg-surface px-4 py-2 text-[13px] font-medium text-ink-primary transition-colors hover:bg-canvas">
+                <Dialog.Close className="min-h-[44px] cursor-pointer rounded-full border border-border-hairline bg-surface px-4 py-2 text-[13px] font-medium text-ink-primary transition-colors hover:bg-subtle lg:min-h-[40px]">
                   {t.common.cancel}
                 </Dialog.Close>
                 <button
@@ -503,7 +503,7 @@ export const BulkUpdateDrawer: React.FC<BulkUpdateDrawerProps> = ({
                   type="button"
                   disabled={!canSave}
                   onClick={() => void handleSave()}
-                  className="cursor-pointer rounded-full bg-cta-marigold px-5 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-[#E5A91E] disabled:cursor-not-allowed disabled:opacity-50"
+                  className="min-h-[44px] cursor-pointer rounded-full bg-cta-marigold px-5 py-2 text-[13px] font-semibold text-ink-on-bright transition-colors hover:bg-cta-marigold-hover disabled:cursor-not-allowed disabled:opacity-50 lg:min-h-[40px]"
                 >
                   {isSaving ? t.common.saving : t.bulkDrawer.saveBalances}
                 </button>
