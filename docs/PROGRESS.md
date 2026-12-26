@@ -71,6 +71,6 @@
 
 ## Verification Snapshot
 - `npm run typecheck`: pass (`tsc --noEmit`, 0 errors)
-- `npm test`: pass (17 test files, 114 tests passed)
-- `npm run build`: pass (`vite build`, 61 PWA precache entries, 1397.60 KiB, entry `index-C0F49wh_.js` `120.17 kB` / `34.29 kB` gzip)
+- `npm test`: pass (17 test files, 112 tests passed)
+- `npm run build`: pass (`vite build`, 61 PWA precache entries, 1397.26 KiB, entry `index-BH8_UdHt.js` `119.92 kB` / `34.19 kB` gzip)
 - `dist/` check: `dist/index.html`, `dist/manifest.webmanifest`, and `dist/sw.js` resolve cleanly under `/finerra/` (CSP intact, `prefix:"finerra"`)
