@@ -1,10 +1,10 @@
 # Finerra — Build Progress
 
 **Repository:** `ferianbagaskara/finerra` (`https://ferianbagaskara.github.io/finerra/`)
-**Current Phase:** Phase 14 — Rebrand to Finerra (Complete)
+**Current Phase:** Phase 15 — Transition to All Rights Reserved (Complete)
 **Stack:** Archetype 1 (React 19 + TS + Vite 6 + Tailwind v4 + Zustand + Recharts v3 + Radix Dialog + Zod + idb-keyval + Vitest)
-**License:** MIT (commercial-safe permissive deps only)
-**Last Updated:** 2026-12-25
+**License:** All Rights Reserved (`UNLICENSED`, commercial-safe permissive deps only)
+**Last Updated:** 2026-12-26
 
 ## Milestones
 - [x] **Phase 1: Scaffold & Pure Math Engine**
@@ -39,7 +39,7 @@
   - [x] Refactored `src/store/useFinerraStore.ts` to gate startup on `isDocumentOpen` with `recentFile`, `continueWithRecentFile()`, `openDroppedFile()`, `createNewFile()`, and `closeActiveDocument()`
   - [x] Rebuilt `src/components/ConnectionGate.tsx` (minimal `[Logo] Finerra` header, conditional `Recent` reconnect panel, two-column dropzone + create grid, single Marigold CTA rule, strict lock footer)
   - [x] Added calm empty states across Overview, Wealth, Self-Debt, and Insights charts (plus 1-month single-dot handling and `Close / Switch file` in `DataExportsModal`)
-  - [x] Added dynamic `createExampleFinanceData()` (`src/engine/exampleData.ts` + tests) with client-side test-drive JSON download link and `Finerra · Easy Finance · MIT License` footer in `ConnectionGate.tsx`
+  - [x] Added dynamic `createExampleFinanceData()` (`src/engine/exampleData.ts` + tests) with client-side test-drive JSON download link and footer in `ConnectionGate.tsx`
   - [x] Updated `docs/PRD.md` Section 4 and unit tests across engine, storage, and store
 - [x] **Phase 6: Pre-Release Simplification, Optimization & Security Audit**
   - [x] Moved `PRD.md`, `DESIGN.md`, and `PROGRESS.md` into `docs/` and updated references in `AGENTS.md`, `README.md`, and `.agents/`
@@ -67,6 +67,7 @@
 - [x] **Phase 12: Scoped Deployment & Startup Recovery Hardening** — Scoped Workbox cache, build ID define, app-only cleanup (`recovery.ts`), `recoverAppCache()` vs 2-step `resetFinerraBrowserData()`, `vite:preloadError` retry cap, preserved incompatible IDB records, handle retention on permission loss, and `public/boot-fallback.js`.
 - [x] **Phase 13: Privacy Mode, Sorting & Snapshot Notes** — Hidden charts in Privacy Mode via `PrivacyChartPlaceholder.tsx`, Overview burn caption, pure TS `src/engine/sorting.ts` + `aria-sort` headers, optional `notes?: Record<string, string>` (200-char cap) in `schema.ts`, `BulkUpdateDrawer` notes, Wealth `Note` column, and CSV export.
 - [x] **Phase 14: Rebrand to Finerra** — Subpath/PWA/manifest `/finerra/`, Title Case `Finerra` wordmark & copy, `Ga Bikin Sial Finansial` ID catchphrase, zero-legacy `finerra-*` / `finerra-local-db` storage, scoped recovery, and updated docs/tests.
+- [x] **Phase 15: All Rights Reserved** — Removed `LICENSE`, set `private: true` / `license: "UNLICENSED"`, updated EN/ID footers (`© 2026 Ferian Bagaskara`), tests, `README.md`, `AGENTS.md`, and `docs/PROGRESS.md`.
 
 ## Verification Snapshot
 - `npm run typecheck`: pass (`tsc --noEmit`, 0 errors)

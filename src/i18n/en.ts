@@ -81,7 +81,7 @@ export const en = {
       'Incompatible browser data was preserved safely so you can export it. Your local finance-data.json file on disk is unaffected — open or create a file below.',
     exportPreservedData: 'Export preserved data',
     discardPreservedData: 'Discard',
-    footer: 'Finerra · Financial with Luck · MIT License',
+    footer: 'Finerra · Financial with Luck · © 2026 Ferian Bagaskara',
   },
   shell: {
     addPurchase: 'Add purchase',

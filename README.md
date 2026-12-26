@@ -50,6 +50,4 @@ npm run dev
 npm run build
 ```
 
-## License
-
-[MIT](./LICENSE)
+© 2026 Ferian Bagaskara. All rights reserved.

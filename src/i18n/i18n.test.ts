@@ -56,10 +56,10 @@ describe('i18n dictionaries & helpers', () => {
 
   it('uses required catchphrases and exact Bahasa Indonesia terminology', () => {
     expect(en.common.catchphrase).toBe('Financial with Luck');
-    expect(en.gate.footer).toContain('Financial with Luck');
+    expect(en.gate.footer).toBe('Finerra · Financial with Luck · © 2026 Ferian Bagaskara');
 
     expect(id.common.catchphrase).toBe('Ga Bikin Sial Finansial');
-    expect(id.gate.footer).toContain('Ga Bikin Sial Finansial');
+    expect(id.gate.footer).toBe('Finerra · Ga Bikin Sial Finansial · © 2026 Ferian Bagaskara');
 
     // Preserved terms in Bahasa Indonesia
     expect(id.nav.overview).toBe('Overview');

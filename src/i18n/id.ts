@@ -83,7 +83,7 @@ export const id: TranslationDict = {
       'Data browser yang tidak kompatibel telah disimpan dengan aman agar dapat Anda ekspor. File finance-data.json lokal di perangkat Anda tetap aman — buka atau buat file di bawah.',
     exportPreservedData: 'Ekspor data tersimpan',
     discardPreservedData: 'Buang',
-    footer: 'Finerra · Ga Bikin Sial Finansial · Lisensi MIT',
+    footer: 'Finerra · Ga Bikin Sial Finansial · © 2026 Ferian Bagaskara',
   },
   shell: {
     addPurchase: 'Tambah barang',
